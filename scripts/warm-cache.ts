@@ -15,12 +15,15 @@ import { readCache, writeCache } from "../lib/search-cache";
 
 config({ path: ".env.local" });
 
-// Keep in sync with SUGGESTIONS in app/page.tsx.
-const TOPICS = [
-  "what is X saying about grok 4.6?",
-  "what do people think of AG-UI?",
-  "is anyone shipping with generative UI?",
-];
+/**
+ * The TOPIC the agent extracts, not the prompt the user types.
+ *
+ * `searchX` receives "grok 4.6" for "what is X saying about grok 4.6?" — warming
+ * the full sentence writes a key nothing ever looks up. These mirror the three
+ * SUGGESTIONS in app/page.tsx, reduced the way the model reduces them; the
+ * cache's fuzzy lookup absorbs the remaining drift in phrasing.
+ */
+const TOPICS = ["grok 4.6", "AG-UI", "generative UI"];
 
 async function main() {
   const fresh = process.argv.includes("--fresh");

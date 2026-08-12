@@ -32,15 +32,46 @@ function keyFor(topic: string): string {
   return slug || "untitled";
 }
 
-export async function readCache(topic: string): Promise<CachedReport | null> {
+async function readEntry(key: string): Promise<CachedReport | null> {
   try {
-    const raw = await fs.readFile(path.join(DIR, `${keyFor(topic)}.json`), "utf8");
-    return JSON.parse(raw) as CachedReport;
+    return JSON.parse(await fs.readFile(path.join(DIR, `${key}.json`), "utf8")) as CachedReport;
   } catch {
     // Missing file, unreadable dir, or corrupt JSON all mean the same thing to
-    // the caller: no usable entry, go search.
+    // the caller: no usable entry.
     return null;
   }
+}
+
+/** Below this, a substring match is too loose to trust ("ui" would hit anything). */
+const MIN_FUZZY_LEN = 5;
+
+export async function readCache(topic: string): Promise<CachedReport | null> {
+  const key = keyFor(topic);
+
+  const direct = await readEntry(key);
+  if (direct) return direct;
+
+  /**
+   * The agent does not pass the user's sentence through — it extracts a topic.
+   * "what is X saying about grok 4.6?" arrives here as "grok 4.6", and the
+   * phrasing drifts between runs ("AG-UI" / "the AG-UI protocol"). Exact keys
+   * alone miss constantly, so fall back to containment in either direction.
+   *
+   * keyFor already folds case and punctuation, so "Grok 4.6", "grok-4.6" and
+   * "grok 4.6" collapse to one key before we get here.
+   */
+  if (key.length < MIN_FUZZY_LEN) return null;
+
+  const files = await fs.readdir(DIR).catch(() => [] as string[]);
+  const match = files
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => f.slice(0, -".json".length))
+    .filter((k) => k.length >= MIN_FUZZY_LEN)
+    // Longest match wins, so "grok-4-6" beats a broader entry that also fits.
+    .sort((a, b) => b.length - a.length)
+    .find((k) => k.includes(key) || key.includes(k));
+
+  return match ? readEntry(match) : null;
 }
 
 export async function writeCache(topic: string, report: DiscourseReport): Promise<void> {
