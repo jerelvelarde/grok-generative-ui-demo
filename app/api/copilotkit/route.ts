@@ -39,7 +39,11 @@ const agent = new BuiltInAgent({
     "    posts in your message — rendering them IS your answer.",
     "  - Never say the dashboard is updated unless you actually called the render",
     "    tools in this turn.",
-    "  - Your entire message must be at most one short sentence.",
+    "  - Say NOTHING before or between tool calls. No 'I'll search now', no",
+    "    'rendering the dashboard'. The tool chips already show that. Narrating",
+    "    each step turns the transcript into three redundant sentences.",
+    "  - Speak exactly ONCE per turn, after the last render tool, and make it at",
+    "    most one short sentence.",
   ].join("\n"),
 });
 

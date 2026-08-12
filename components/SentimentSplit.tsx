@@ -6,7 +6,7 @@ export default function SentimentSplit({ report }: { report: DiscourseReport }) 
   const { bull, bear } = report.sentiment;
 
   return (
-    <div style={{ padding: "20px 22px" }}>
+    <div style={{ padding: "14px 18px 16px" }}>
       <div className="section-title">
         <span className="label">Sentiment</span>
         <div className="rule" />
@@ -14,12 +14,12 @@ export default function SentimentSplit({ report }: { report: DiscourseReport }) 
             as two different measurements of the same thing. */}
       </div>
 
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 14, marginBottom: 16 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 14, marginBottom: 12 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <span
             style={{
-              fontSize: 44,
-              lineHeight: "44px",
+              fontSize: 38,
+              lineHeight: "38px",
               fontWeight: 600,
               letterSpacing: "-0.03em",
               color: bull > 0 ? "var(--bull)" : "var(--text-3)",
@@ -34,8 +34,8 @@ export default function SentimentSplit({ report }: { report: DiscourseReport }) 
           <span style={{ fontSize: 13, color: "var(--text-2)" }}>critical</span>
           <span
             style={{
-              fontSize: 44,
-              lineHeight: "44px",
+              fontSize: 38,
+              lineHeight: "38px",
               fontWeight: 600,
               letterSpacing: "-0.03em",
               color: bear > 0 ? "var(--bear)" : "var(--text-3)",

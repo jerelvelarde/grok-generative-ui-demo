@@ -18,14 +18,14 @@ function Column({
 
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
         <span style={{ width: 5, height: 5, borderRadius: "50%", background: color }} />
         <span className="label" style={{ color }}>
           {label}
         </span>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
         {args.map((a, i) => (
           <div
             key={a.claim}
@@ -34,17 +34,17 @@ function Column({
               background: wash,
               border: "1px solid var(--line)",
               borderRadius: 8,
-              padding: "12px 14px",
+              padding: "9px 12px",
               overflow: "hidden",
               animation: `fade-up 400ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 75}ms both`,
             }}
           >
             <div
               style={{
-                fontSize: 14,
+                fontSize: 13.5,
                 fontWeight: 500,
-                lineHeight: "20px",
-                marginBottom: 10,
+                lineHeight: "18px",
+                marginBottom: 8,
                 letterSpacing: "-0.01em",
               }}
             >

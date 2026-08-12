@@ -13,8 +13,8 @@ export default function Summary({ report }: { report: DiscourseReport }) {
   if (!report.summary) return null;
 
   return (
-    <div style={{ padding: "18px 20px 20px" }}>
-      <div className="section-title" style={{ marginBottom: 12 }}>
+    <div style={{ padding: "14px 18px 16px" }}>
+      <div className="section-title" style={{ marginBottom: 10 }}>
         <span
           style={{
             width: 6,
@@ -34,8 +34,8 @@ export default function Summary({ report }: { report: DiscourseReport }) {
       <p
         style={{
           margin: 0,
-          fontSize: 16,
-          lineHeight: 1.55,
+          fontSize: 15,
+          lineHeight: 1.5,
           letterSpacing: "-0.011em",
           color: "var(--text-1)",
         }}

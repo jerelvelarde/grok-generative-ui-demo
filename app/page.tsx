@@ -23,22 +23,23 @@ const SUGGESTIONS = [
   "is anyone shipping with generative UI?",
 ];
 
+/**
+ * One line in the run log.
+ *
+ * Each tool call renders its own chip, so they can't share a wrapper. The left
+ * rail is drawn per-chip instead: consecutive chips butt together and their
+ * borders form one continuous line, which reads as a single sequence rather
+ * than a scatter of loose bullets.
+ */
 function ToolChip({ label, status }: { label: string; status: string }) {
   const done = status === "complete";
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0" }}>
+    <div className="tool-chip">
       <span
-        className={done ? undefined : "live"}
-        style={{
-          width: 5,
-          height: 5,
-          borderRadius: "50%",
-          background: done ? "var(--agent)" : "var(--orange)",
-        }}
+        className={done ? "tool-dot" : "tool-dot live"}
+        style={{ background: done ? "var(--agent)" : "var(--orange)" }}
       />
-      <span className="mono" style={{ fontSize: 12, color: "var(--text-2)" }}>
-        {label}
-      </span>
+      <span className="mono">{label}</span>
     </div>
   );
 }
@@ -81,7 +82,10 @@ export default function Page() {
       if (!res.ok) throw new Error(`x-search failed: ${res.status}`);
       return res.json();
     },
-    render: ({ status }) => <ToolChip label="searchX · x_search" status={status} />,
+    // xAI's server-side tool is "X Search" (`x_search`) — searches X posts, user
+    // profiles and threads. Naming the chip after it, rather than after our
+    // wrapper, keeps the chip honest about what is actually running.
+    render: ({ status }) => <ToolChip label="X Search · x_search" status={status} />,
   });
 
   useFrontendTool({
@@ -250,8 +254,8 @@ export default function Page() {
         staggerStep={200}
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) minmax(340px, 0.85fr)",
-          gap: 14,
+          gridTemplateColumns: "minmax(0, 1fr) minmax(300px, 0.92fr)",
+          gap: 12,
           height: "100%",
           minHeight: 0,
         }}
@@ -260,7 +264,7 @@ export default function Page() {
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: 14,
+            gap: 12,
             minHeight: 0,
             overflowY: "auto",
           }}
@@ -305,7 +309,7 @@ export default function Page() {
             flexDirection: "column",
             gap: 14,
             height: "100vh",
-            padding: 18,
+            padding: 14,
           }}
         >
           <header style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
@@ -325,7 +329,7 @@ export default function Page() {
                 className="pill"
                 style={{ color: "var(--orange)", borderColor: "var(--orange)" }}
               >
-                x_search · server-side
+                X Search · server-side
               </span>
               <span
                 className="pill"
@@ -336,7 +340,7 @@ export default function Page() {
             </span>
           </header>
 
-          <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 18 }}>
+          <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 14 }}>
             {/* Canvas — zero-width until the agent has something to show. */}
             <section
               style={{
@@ -364,10 +368,10 @@ export default function Page() {
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "center",
-                width: docked ? 380 : "100%",
-                maxWidth: docked ? 380 : 680,
+                width: docked ? 336 : "100%",
+                maxWidth: docked ? 336 : 900,
                 marginInline: docked ? 0 : "auto",
-                paddingLeft: docked ? 18 : 0,
+                paddingLeft: docked ? 14 : 0,
                 minHeight: 0,
                 transition:
                   "width 480ms cubic-bezier(0.22, 1, 0.36, 1), max-width 480ms cubic-bezier(0.22, 1, 0.36, 1), padding 480ms ease",
@@ -377,30 +381,35 @@ export default function Page() {
                 style={{
                   overflow: "hidden",
                   textAlign: "center",
-                  maxHeight: busy ? 0 : 260,
+                  maxHeight: busy ? 0 : 400,
                   opacity: busy ? 0 : 1,
-                  marginBottom: busy ? 0 : 26,
+                  marginBottom: busy ? 0 : 40,
                   transition: "max-height 420ms ease, opacity 260ms ease, margin 420ms ease",
                 }}
               >
+                {/*
+                  Sized against the viewport, not in fixed px. On a 16:9 recording
+                  a 46px headline left the frame mostly empty; clamp lets the hero
+                  scale with the window instead of stranding it in the middle.
+                */}
                 <h1
                   style={{
-                    fontSize: 46,
-                    lineHeight: 1.06,
+                    fontSize: "clamp(44px, 4.6vw, 78px)",
+                    lineHeight: 1.02,
                     fontWeight: 600,
-                    letterSpacing: "-0.038em",
-                    margin: "0 0 14px",
+                    letterSpacing: "-0.042em",
+                    margin: "0 0 20px",
                   }}
                 >
                   Ask about anything on X
                 </h1>
                 <p
                   style={{
-                    fontSize: 15.5,
-                    lineHeight: 1.6,
+                    fontSize: "clamp(16px, 1.28vw, 22px)",
+                    lineHeight: 1.5,
                     color: "var(--text-2)",
                     margin: "0 auto",
-                    maxWidth: 470,
+                    maxWidth: "38ch",
                   }}
                 >
                   grok-4.6 searches X server-side, then builds the surface out of
@@ -438,9 +447,9 @@ export default function Page() {
                   flexWrap: "wrap",
                   justifyContent: "center",
                   overflow: "hidden",
-                  maxHeight: busy ? 0 : 60,
+                  maxHeight: busy ? 0 : 80,
                   opacity: busy ? 0 : 1,
-                  marginTop: busy ? 0 : 16,
+                  marginTop: busy ? 0 : 22,
                   transition: "max-height 380ms ease, opacity 240ms ease, margin 380ms ease",
                 }}
               >
