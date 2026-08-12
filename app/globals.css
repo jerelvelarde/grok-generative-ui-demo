@@ -120,6 +120,66 @@ body {
 
 /* Paint-in reveal reads on dark by default — no .paint-light here. */
 
+/* ---------------------------------------------------------------------------
+ * Chat, themed as part of the page.
+ *
+ * The slots come from CopilotChatView's render prop, so layout is ours and only
+ * the surface treatment is overridden here. Targets are the stable
+ * `copilotKit*` classes and `data-testid` hooks, never hashed utility classes.
+ *
+ * `[data-copilotkit]` paints an opaque background of its own — left alone, the
+ * chat reads as an iframe pasted onto the page rather than part of it.
+ * ------------------------------------------------------------------------- */
+[data-copilotkit],
+.copilotKitChat,
+[data-testid="copilot-chat"],
+[data-testid="copilot-scroll-content"],
+[data-testid="copilot-message-list"] {
+    background: transparent !important;
+}
+
+/* The composer: our panel recipe, not the default pill. */
+[data-testid="copilot-chat-input"] {
+    background: var(--panel-hi) !important;
+    border: 1px solid var(--line-hi) !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+    transition: border-color 200ms ease;
+}
+
+[data-testid="copilot-chat-input"]:focus-within {
+    border-color: rgba(190, 194, 255, 0.5) !important;
+}
+
+[data-testid="copilot-chat-textarea"] {
+    color: var(--text) !important;
+    font-family: "Plus Jakarta Sans", -apple-system, sans-serif !important;
+    font-size: 15px !important;
+}
+
+[data-testid="copilot-chat-textarea"]::placeholder { color: var(--text-3) !important; }
+
+/* Messages sit flush in the rail — the surrounding panel is the frame. */
+.copilotKitUserMessage {
+    background: var(--panel-hi) !important;
+    border: 1px solid var(--line) !important;
+    color: var(--text) !important;
+}
+
+.copilotKitAssistantMessage { color: var(--text-2) !important; }
+
+/* The input overlay lays a gradient scrim over the transcript; on a
+   transparent rail that shows as a grey smear. */
+[data-testid="copilot-input-overlay"] { background: transparent !important; }
+
+/* Hairline seam between canvas and chat instead of a floating card. */
+.chat-rail { border-left: 1px solid var(--line); }
+
+.chat-scroll { mask-image: linear-gradient(to bottom, transparent, #000 24px); }
+
+.suggestion { transition: border-color 160ms ease, color 160ms ease; }
+.suggestion:hover { border-color: var(--line-hi); color: var(--text); }
+
 /**
  * @copilotkit/web-inspector auto-mounts <cpk-web-inspector> and floats a
  * launcher + announcement toast bottom-right. `showDevConsole={false}` does not

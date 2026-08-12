@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CopilotKit } from "@copilotkit/react-core/v2";
+import { CopilotChatConfigurationProvider, CopilotKit } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
 import "./globals.css";
 
@@ -71,10 +71,15 @@ export default function RootLayout({
       <body>
         {/* showDevConsole off: the inspector toast would sit in the recording. */}
         <CopilotKit runtimeUrl="/api/copilotkit" showDevConsole={false}>
-          <div style={{ position: "relative", overflow: "hidden", minHeight: "100vh" }}>
-            <Ambient />
-            {children}
-          </div>
+          {/* The composer is the page's own input, so it gets the page's voice. */}
+          <CopilotChatConfigurationProvider
+            labels={{ chatInputPlaceholder: "Ask what X thinks about…" }}
+          >
+            <div style={{ position: "relative", overflow: "hidden", minHeight: "100vh" }}>
+              <Ambient />
+              {children}
+            </div>
+          </CopilotChatConfigurationProvider>
         </CopilotKit>
       </body>
     </html>

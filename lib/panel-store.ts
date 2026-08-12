@@ -9,7 +9,7 @@ import type { Argument, DiscourseReport, Post } from "./discourse";
  * rather than a fixed dashboard that happens to be filled in.
  */
 
-export type PanelId = "sentiment" | "arguments" | "receipts";
+export type PanelId = "summary" | "sentiment" | "arguments" | "receipts";
 
 interface PanelState {
   /** True from the moment the user asks until the first panel lands. Drives the
@@ -17,6 +17,7 @@ interface PanelState {
   pending: boolean;
   order: PanelId[];
   meta: { postsScanned: number; window: string };
+  summary?: string;
   sentiment?: { bull: number; bear: number };
   arguments?: Argument[];
   posts?: Post[];
@@ -39,7 +40,7 @@ function place(id: PanelId) {
   );
 }
 
-const ORDER: PanelId[] = ["sentiment", "arguments", "receipts"];
+const ORDER: PanelId[] = ["summary", "sentiment", "arguments", "receipts"];
 
 export const panelStore = {
   reset() {
@@ -52,6 +53,11 @@ export const panelStore = {
   },
   setMeta(postsScanned: number, window: string) {
     state.meta = { postsScanned, window };
+    emit();
+  },
+  setSummary(summary: string) {
+    state.summary = summary;
+    place("summary");
     emit();
   },
   setSentiment(bull: number, bear: number) {
@@ -88,6 +94,7 @@ export function toReport(s: PanelState, query: string): DiscourseReport {
     query,
     postsScanned: s.meta.postsScanned,
     window: s.meta.window,
+    summary: s.summary ?? "",
     sentiment: { ...(s.sentiment ?? { bull: 0, bear: 0 }), neutral: 0 },
     arguments: s.arguments ?? [],
     posts: s.posts ?? [],

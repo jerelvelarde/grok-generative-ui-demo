@@ -4,43 +4,29 @@ import XPost from "./XPost";
 import type { DiscourseReport } from "@/lib/discourse";
 
 /**
- * `limit` keeps the settled dashboard inside a 16:9 frame. Without it the
- * receipts list runs past the fold and the hero still gets cut.
+ * The post feed. Every post the model cited, rendered as itself rather than
+ * summarised into a row — the whole claim of the demo is that these are real, so
+ * they get the space to look real. The column scrolls; nothing is truncated.
  */
-export default function ReceiptsTable({
-  report,
-  limit = 5,
-}: {
-  report: DiscourseReport;
-  limit?: number;
-}) {
-  const shown = report.posts.slice(0, limit);
-  const rest = report.posts.length - shown.length;
-
+export default function ReceiptsTable({ report }: { report: DiscourseReport }) {
   return (
-    <div style={{ padding: "20px 6px 6px" }}>
-      <div className="section-title" style={{ padding: "0 16px" }}>
-        <span className="label">Receipts</span>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: 0, height: "100%" }}>
+      <div
+        className="section-title"
+        style={{ padding: "18px 20px 12px", flexShrink: 0 }}
+      >
+        <span className="label">Posts</span>
         <div className="rule" />
         <span className="mono" style={{ fontSize: 10, color: "var(--text-3)" }}>
           {report.posts.length} cited
         </span>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {shown.map((p, i) => (
-          <XPost key={p.id} post={p} last={i === shown.length - 1 && rest === 0} />
+      <div style={{ display: "flex", flexDirection: "column", overflowY: "auto", minHeight: 0 }}>
+        {report.posts.map((p, i) => (
+          <XPost key={p.id} post={p} last={i === report.posts.length - 1} />
         ))}
       </div>
-
-      {rest > 0 && (
-        <div
-          className="mono"
-          style={{ padding: "12px 16px 6px", fontSize: 11, color: "var(--text-3)" }}
-        >
-          + {rest} more
-        </div>
-      )}
     </div>
   );
 }

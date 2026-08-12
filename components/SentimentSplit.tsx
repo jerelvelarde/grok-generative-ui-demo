@@ -10,9 +10,8 @@ export default function SentimentSplit({ report }: { report: DiscourseReport }) 
       <div className="section-title">
         <span className="label">Sentiment</span>
         <div className="rule" />
-        <span className="mono" style={{ fontSize: 10, color: "var(--text-3)" }}>
-          {report.postsScanned} posts · {report.window}
-        </span>
+        {/* Scan meta lives on the summary panel above; repeating it here reads
+            as two different measurements of the same thing. */}
       </div>
 
       <div style={{ display: "flex", alignItems: "flex-end", gap: 14, marginBottom: 16 }}>

@@ -2,9 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import { CopilotChat, useAgent, useFrontendTool } from "@copilotkit/react-core/v2";
+import {
+  CopilotChatView,
+  UseAgentUpdate,
+  useAgent,
+  useCopilotKit,
+  useFrontendTool,
+} from "@copilotkit/react-core/v2";
 import { z } from "zod";
 import { PaintFrame, PaintSurface } from "@/components/paint/PaintFrame";
+import Summary from "@/components/Summary";
 import SentimentSplit from "@/components/SentimentSplit";
 import ArgumentMap from "@/components/ArgumentMap";
 import ReceiptsTable from "@/components/ReceiptsTable";
@@ -36,26 +43,37 @@ function ToolChip({ label, status }: { label: string; status: string }) {
   );
 }
 
+const LABEL: Record<PanelId, string> = {
+  summary: "Summary",
+  sentiment: "SentimentSplit",
+  arguments: "ArgumentMap",
+  receipts: "PostFeed",
+};
+
 export default function Page() {
   const panels = usePanels();
-  const { agent } = useAgent();
-  const [draft, setDraft] = useState("");
+  // Subscribing to both keeps `agent.messages` / `agent.isRunning` live, which
+  // is what the headless CopilotChatView renders from.
+  const { agent } = useAgent({
+    updates: [UseAgentUpdate.OnMessagesChanged, UseAgentUpdate.OnRunStatusChanged],
+  });
+  const { copilotkit } = useCopilotKit();
+
   /**
-   * There is exactly ONE chat in this tree. `docked` only changes the box it
-   * lives in — centered and full-width while the conversation is empty, then
-   * docked to the rail once it starts. It never unmounts, so the transition is
-   * continuous and the thread survives it.
+   * `docked` only changes the box the chat lives in — centered while the thread
+   * is empty, docked to the rail once it starts. The chat itself never
+   * unmounts, so the conversation carries across the transition.
    */
   const [docked, setDocked] = useState(false);
 
-  // The search, as a FRONTEND tool. Uniform with the render tools so all four
+  // The search, as a FRONTEND tool. Uniform with the render tools so all five
   // reach the model through the same path.
   useFrontendTool({
     name: "searchX",
     description:
-      "Search X for the live discourse on a topic. Returns sentiment split, the " +
-      "strongest arguments for and against, and the posts backing them. Call once " +
-      "per new topic, before rendering.",
+      "Search X for the live discourse on a topic. Returns a summary, the " +
+      "sentiment split, the strongest arguments for and against, and the posts " +
+      "backing them. Call once per new topic, before rendering.",
     parameters: z.object({
       topic: z.string().describe("what to search X for, e.g. 'grok 4.6'"),
     }),
@@ -73,16 +91,31 @@ export default function Page() {
   });
 
   useFrontendTool({
+    name: "renderSummary",
+    description:
+      "Render your read on the discourse at the top of the dashboard. Say what " +
+      "the consensus is and where it breaks. Call this first, before the charts.",
+    parameters: z.object({
+      summary: z.string().describe("2-3 sentences, no hedging"),
+      postsScanned: z.number(),
+      window: z.string().describe("e.g. 'last 24 hours'"),
+    }),
+    handler: async ({ summary, postsScanned, window }) => {
+      panelStore.setMeta(postsScanned, window);
+      panelStore.setSummary(summary);
+      return "rendered";
+    },
+    render: ({ status }) => <ToolChip label="renderSummary" status={status} />,
+  });
+
+  useFrontendTool({
     name: "renderSentimentSplit",
     description: "Render the positive/critical split for the topic.",
     parameters: z.object({
       bull: z.number().describe("percent positive, 0-100"),
       bear: z.number().describe("percent critical, 0-100"),
-      postsScanned: z.number(),
-      window: z.string().describe("e.g. 'last 24 hours'"),
     }),
-    handler: async ({ bull, bear, postsScanned, window }) => {
-      panelStore.setMeta(postsScanned, window);
+    handler: async ({ bull, bear }) => {
       panelStore.setSentiment(bull, bear);
       return "rendered";
     },
@@ -99,7 +132,7 @@ export default function Page() {
         z.object({
           stance: z.enum(["bull", "bear"]),
           claim: z.string(),
-          support: z.number(),
+          support: z.number().describe("how many posts made this argument"),
         }),
       ),
     }),
@@ -113,8 +146,8 @@ export default function Page() {
   useFrontendTool({
     name: "renderReceipts",
     description:
-      "Render the posts backing the analysis. Pass every post you want shown — " +
-      "this replaces whatever is currently on screen.",
+      "Render the real posts backing the analysis, as X cards. Pass every post " +
+      "you want shown — this replaces whatever is currently on screen.",
     parameters: z.object({
       posts: z.array(
         z.object({
@@ -123,8 +156,11 @@ export default function Page() {
           text: z.string(),
           stance: z.enum(["bull", "bear", "neutral"]),
           likes: z.number(),
+          replies: z.number().optional(),
+          reposts: z.number().optional(),
           views: z.string(),
           postedAt: z.string(),
+          verified: z.boolean().optional(),
         }),
       ),
     }),
@@ -137,232 +173,299 @@ export default function Page() {
     render: ({ status }) => <ToolChip label="renderReceipts" status={status} />,
   });
 
+  /**
+   * Runs MUST go through `copilotkit.runAgent`, not `agent.runAgent()`.
+   *
+   * The raw AG-UI method runs the agent WITHOUT the tools registered by
+   * `useFrontendTool` — the model is handed an empty toolset and answers
+   * "searchX is unavailable" instead of rendering. The core method attaches
+   * them. Both entry points below go through here for that reason.
+   */
   const ask = useCallback(
     async (text: string) => {
       const q = text.trim();
       if (!q) return;
-      setDraft("");
       setDocked(true);
+      // Wireframes go up on the click, not on the model's first tool call.
       panelStore.beginSearch();
       agent.addMessage({ id: crypto.randomUUID(), role: "user", content: q });
-      await agent.runAgent();
+      await copilotkit.runAgent({ agent });
     },
-    [agent],
+    [agent, copilotkit],
   );
 
-  const report = toReport(panels, draft);
+  const report = toReport(panels, "");
   const hasPanels = panels.order.length > 0;
 
   /**
    * Dock on the agent's signal, not on which input was used. `searchX` flips
-   * `pending` the moment it runs, so typing straight into CopilotChat docks the
-   * same way the suggestion pills do.
+   * `pending` the moment it runs, so typing straight into the composer docks
+   * the same way the suggestion pills do.
    */
   useEffect(() => {
     if (panels.pending || panels.order.length > 0) setDocked(true);
   }, [panels.pending, panels.order.length]);
 
-  const PENDING: PanelId[] = ["sentiment", "arguments", "receipts"];
+  const PENDING: PanelId[] = ["summary", "sentiment", "arguments", "receipts"];
 
-  return (
-    <main
-      style={{
-        position: "relative",
-        zIndex: 1,
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-        height: "100vh",
-        padding: 16,
-      }}
-    >
-      <header style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-          <Image
-            src="/copilotkit-logo-dark.svg"
-            alt="CopilotKit"
-            width={116}
-            height={22}
-            priority
-          />
-          <span className="mono" style={{ fontSize: 11, color: "var(--text-3)" }}>
-            × grok-4.6
-          </span>
+  /** Panel body by id, so the pending and settled passes stay in sync. */
+  const renderPanel = (id: PanelId) => {
+    if (id === "summary") return <Summary report={report} />;
+    if (id === "sentiment") return <SentimentSplit report={report} />;
+    if (id === "arguments") return <ArgumentMap report={report} />;
+    return <ReceiptsTable report={report} />;
+  };
 
-          <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-            <span className="pill" style={{ color: "var(--orange)", borderColor: "var(--orange)" }}>
-              x_search · server-side
-            </span>
-            <span className="pill" style={{ color: "var(--agent)", borderColor: "var(--agent)" }}>
-              frontend tools
-            </span>
-            {hasPanels && (
-              <button
-                onClick={() => setDocked((o) => !o)}
-                className="pill"
-                style={{ background: "transparent", cursor: "pointer" }}
-              >
-                {docked ? "hide chat" : "show chat"}
-              </button>
-            )}
-          </span>
-      </header>
+  /**
+   * The canvas puts the summary across the top, then splits: analysis on the
+   * left, the real post feed on the right at full width so the posts read as
+   * posts rather than as a truncated list.
+   */
+  const canvas = (ids: PanelId[], pendingPhase: boolean) => {
+    const left = ids.filter((id) => id === "summary" || id === "sentiment" || id === "arguments");
+    const right = ids.filter((id) => id === "receipts");
 
-      <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 16 }}>
-        {/* Canvas: collapses to nothing until the agent has rendered something. */}
-        <section
-          style={{
-            // Opens the moment you ask, not when panels land — otherwise the
-            // chat docks left, then jumps right once the first tool renders.
-            flex: docked ? 1 : "0 0 0px",
-            minWidth: 0,
-            overflow: "hidden",
-            opacity: docked ? 1 : 0,
-            transition: "opacity 320ms ease 120ms",
-          }}
-        >
-          {panels.pending ? (
-            // Canvas is alive from the first second: the three components sit in
-            // the wireframe phase until the agent's render tools land.
-            <PaintSurface
-              theme="none"
-              staggerStep={160}
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
-            >
-              {PENDING.map((id) => (
-                <PaintFrame
-                  key={id}
-                  component={
-                    id === "sentiment"
-                      ? "SentimentSplit"
-                      : id === "arguments"
-                        ? "ArgumentMap"
-                        : "ReceiptsTable"
-                  }
-                  id={id}
-                  lockPhase="wireframe"
-                >
-                  <div style={{ height: id === "receipts" ? 260 : id === "arguments" ? 190 : 96 }} />
-                </PaintFrame>
-              ))}
-            </PaintSurface>
-          ) : hasPanels ? (
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-            <PaintSurface
-              key={panels.order.join("-")}
-              theme="none"
-              staggerStep={210}
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
-            >
-              {panels.order.map((id) => (
-                <PaintFrame
-                  key={id}
-                  component={
-                    id === "sentiment"
-                      ? "SentimentSplit"
-                      : id === "arguments"
-                        ? "ArgumentMap"
-                        : "ReceiptsTable"
-                  }
-                  id={id}
-                  ghostRender
-                >
-                  <div className="panel">
-                    {id === "sentiment" && <SentimentSplit report={report} />}
-                    {id === "arguments" && <ArgumentMap report={report} />}
-                    {id === "receipts" && <ReceiptsTable report={report} />}
-                  </div>
-                </PaintFrame>
-              ))}
-            </PaintSurface>
+    const frame = (id: PanelId, minHeight?: number) => (
+      <PaintFrame
+        key={id}
+        component={LABEL[id]}
+        id={id}
+        ghostRender={!pendingPhase}
+        lockPhase={pendingPhase ? "wireframe" : undefined}
+        showLabel={pendingPhase}
+      >
+        {pendingPhase ? (
+          <div style={{ height: minHeight }} />
+        ) : (
+          <div
+            className="panel"
+            style={
+              id === "receipts"
+                ? { display: "flex", flexDirection: "column", minHeight: 0, height: "100%" }
+                : undefined
+            }
+          >
+            {renderPanel(id)}
           </div>
-          ) : null}
-        </section>
+        )}
+      </PaintFrame>
+    );
 
-      {/*
-        The single chat. Centered and wide while the thread is empty, docked to
-        the rail once it starts — same mounted component either way, so the
-        conversation carries across the transition instead of restarting in a
-        different box.
-      */}
-      <aside
+    return (
+      <PaintSurface
+        theme="none"
+        staggerStep={pendingPhase ? 160 : 200}
         style={{
-          flexShrink: 0,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          width: docked ? 340 : "100%",
-          maxWidth: docked ? 340 : 660,
-          marginInline: docked ? 0 : "auto",
-          transition:
-            "width 480ms cubic-bezier(0.22, 1, 0.36, 1), max-width 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) minmax(340px, 0.85fr)",
+          gap: 14,
+          height: "100%",
+          minHeight: 0,
         }}
       >
         <div
           style={{
-            overflow: "hidden",
-            textAlign: "center",
-            maxHeight: docked ? 0 : 260,
-            opacity: docked ? 0 : 1,
-            marginBottom: docked ? 0 : 22,
-            transition: "max-height 420ms ease, opacity 260ms ease, margin 420ms ease",
-          }}
-        >
-          <h1
-            style={{
-              fontSize: 42,
-              lineHeight: 1.1,
-              fontWeight: 600,
-              letterSpacing: "-0.035em",
-              margin: "0 0 12px",
-            }}
-          >
-            Ask about anything on X
-          </h1>
-          <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--text-2)", margin: 0 }}>
-            grok-4.6 searches X server-side, then composes the surface beside this
-            conversation out of real components.
-          </p>
-        </div>
-
-        <div
-          className="panel"
-          style={{
             display: "flex",
-            overflow: "hidden",
-            height: docked ? "auto" : "min(52vh, 460px)",
-            flex: docked ? 1 : "none",
+            flexDirection: "column",
+            gap: 14,
             minHeight: 0,
+            overflowY: "auto",
           }}
         >
-          <CopilotChat style={{ flex: 1, minHeight: 0 }} />
+          {left.map((id) =>
+            frame(id, id === "summary" ? 104 : id === "sentiment" ? 96 : 190),
+          )}
         </div>
+        <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
+          {right.map((id) => frame(id, 320))}
+        </div>
+      </PaintSurface>
+    );
+  };
 
-        <div
+  return (
+    <CopilotChatView
+      messages={agent.messages}
+      isRunning={agent.isRunning}
+      /**
+       * Both of these are load-bearing.
+       *
+       * `welcomeScreen={false}`: with zero messages CopilotChatView returns its
+       * own welcome layout EARLY, before it ever reads the children render prop
+       * — so the composed layout below is silently discarded until the first
+       * message. Disabling it lets every state flow through `children`.
+       *
+       * `input={{ showDisclaimer: false }}`: an object slot is merged OVER the
+       * bound props, so this turns off the "AI can make mistakes" line the
+       * input renders under itself — chrome from another app once the composer
+       * is the page's own input. (Passing `disclaimer=""` does not work; the
+       * input falls back to the default label on an empty string.)
+       */
+      welcomeScreen={false}
+      input={{ showDisclaimer: false }}
+      onSubmitMessage={ask}
+    >
+      {({ scrollView, input }) => (
+        <main
           style={{
+            position: "relative",
+            zIndex: 1,
             display: "flex",
-            gap: 8,
-            flexWrap: "wrap",
-            justifyContent: "center",
-            overflow: "hidden",
-            maxHeight: docked ? 0 : 60,
-            opacity: docked ? 0 : 1,
-            marginTop: docked ? 0 : 14,
-            transition: "max-height 380ms ease, opacity 240ms ease, margin 380ms ease",
+            flexDirection: "column",
+            gap: 14,
+            height: "100vh",
+            padding: 18,
           }}
         >
-          {SUGGESTIONS.map((s) => (
-            <button
-              key={s}
-              onClick={() => void ask(s)}
-              className="pill mono"
-              style={{ background: "transparent", cursor: "pointer" }}
+          <header style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+            <Image
+              src="/copilotkit-logo-dark.svg"
+              alt="CopilotKit"
+              width={116}
+              height={22}
+              priority
+            />
+            <span className="mono" style={{ fontSize: 11, color: "var(--text-3)" }}>
+              × grok-4.6
+            </span>
+
+            <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+              <span
+                className="pill"
+                style={{ color: "var(--orange)", borderColor: "var(--orange)" }}
+              >
+                x_search · server-side
+              </span>
+              <span
+                className="pill"
+                style={{ color: "var(--agent)", borderColor: "var(--agent)" }}
+              >
+                frontend tools
+              </span>
+            </span>
+          </header>
+
+          <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 18 }}>
+            {/* Canvas — zero-width until the agent has something to show. */}
+            <section
+              style={{
+                flex: docked ? 1 : "0 0 0px",
+                minWidth: 0,
+                minHeight: 0,
+                overflow: "hidden",
+                opacity: docked ? 1 : 0,
+                transition: "opacity 320ms ease 120ms",
+              }}
             >
-              {s}
-            </button>
-          ))}
-        </div>
-        </aside>
-      </div>
-    </main>
+              {panels.pending
+                ? canvas(PENDING, true)
+                : hasPanels
+                  ? canvas(panels.order, false)
+                  : null}
+            </section>
+
+            {/*
+              The chat. Its slots are composed into this layout rather than
+              dropped in as a block, so the composer is the page's own input
+              when centered and the rail's input when docked — one mounted
+              view either way.
+            */}
+            <aside
+              className={docked ? "chat-rail" : undefined}
+              style={{
+                flexShrink: 0,
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                width: docked ? 380 : "100%",
+                maxWidth: docked ? 380 : 680,
+                marginInline: docked ? 0 : "auto",
+                paddingLeft: docked ? 18 : 0,
+                minHeight: 0,
+                transition:
+                  "width 480ms cubic-bezier(0.22, 1, 0.36, 1), max-width 480ms cubic-bezier(0.22, 1, 0.36, 1), padding 480ms ease",
+              }}
+            >
+              <div
+                style={{
+                  overflow: "hidden",
+                  textAlign: "center",
+                  maxHeight: docked ? 0 : 260,
+                  opacity: docked ? 0 : 1,
+                  marginBottom: docked ? 0 : 26,
+                  transition: "max-height 420ms ease, opacity 260ms ease, margin 420ms ease",
+                }}
+              >
+                <h1
+                  style={{
+                    fontSize: 46,
+                    lineHeight: 1.06,
+                    fontWeight: 600,
+                    letterSpacing: "-0.038em",
+                    margin: "0 0 14px",
+                  }}
+                >
+                  Ask about anything on X
+                </h1>
+                <p
+                  style={{
+                    fontSize: 15.5,
+                    lineHeight: 1.6,
+                    color: "var(--text-2)",
+                    margin: "0 auto",
+                    maxWidth: 470,
+                  }}
+                >
+                  grok-4.6 searches X server-side, then builds the surface out of
+                  real components as it reads.
+                </p>
+              </div>
+
+              {/* Transcript — only occupies space once docked. */}
+              <div
+                className="chat-scroll"
+                style={{
+                  flex: docked ? 1 : "none",
+                  minHeight: 0,
+                  height: docked ? "auto" : 0,
+                  opacity: docked ? 1 : 0,
+                  overflow: "hidden",
+                  transition: "opacity 280ms ease 160ms",
+                }}
+              >
+                {scrollView}
+              </div>
+
+              <div style={{ flexShrink: 0, marginTop: docked ? 10 : 0 }}>{input}</div>
+
+              <div
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                  overflow: "hidden",
+                  maxHeight: docked ? 0 : 60,
+                  opacity: docked ? 0 : 1,
+                  marginTop: docked ? 0 : 16,
+                  transition: "max-height 380ms ease, opacity 240ms ease, margin 380ms ease",
+                }}
+              >
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => void ask(s)}
+                    className="pill mono suggestion"
+                    style={{ background: "transparent", cursor: "pointer" }}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </aside>
+          </div>
+        </main>
+      )}
+    </CopilotChatView>
   );
 }

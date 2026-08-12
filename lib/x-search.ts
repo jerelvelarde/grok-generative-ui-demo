@@ -19,6 +19,7 @@ export const MODEL_ID = "grok-4.6";
  */
 
 interface RawReport {
+  summary: string;
   sentiment: { bull: number; bear: number };
   arguments: { stance: "bull" | "bear"; claim: string; support: number }[];
   posts: {
@@ -27,17 +28,22 @@ interface RawReport {
     text: string;
     stance: "bull" | "bear" | "neutral";
     likes: number;
+    replies: number;
+    reposts: number;
     views: string;
     postedAt: string;
+    verified: boolean;
   }[];
 }
 
 const SHAPE = `{
+  "summary": "<2-3 sentences, max 320 chars>",
   "sentiment": { "bull": <int 0-100>, "bear": <int 0-100> },
   "arguments": [ { "stance": "bull"|"bear", "claim": "<max 60 chars>", "support": <int> } ],
-  "posts": [ { "handle": "<no @>", "name": "<display name>", "text": "<verbatim, max 220 chars>",
-               "stance": "bull"|"bear"|"neutral", "likes": <int>, "views": "<e.g. 5.1M>",
-               "postedAt": "<e.g. 2h>" } ]
+  "posts": [ { "handle": "<no @>", "name": "<display name>", "text": "<verbatim, max 260 chars>",
+               "stance": "bull"|"bear"|"neutral", "likes": <int>, "replies": <int>,
+               "reposts": <int>, "views": "<e.g. 5.1M>", "postedAt": "<e.g. 2h>",
+               "verified": <true if the account shows a checkmark> } ]
 }`;
 
 function extractJson(text: string): RawReport {
@@ -58,7 +64,13 @@ export async function searchXDiscourse(topic: string): Promise<DiscourseReport> 
       `Then reply with ONLY a JSON object in exactly this shape — no prose, no ` +
       `commentary before or after:\n\n${SHAPE}\n\n` +
       `Rules:\n` +
+      `- summary: what someone who missed the whole conversation would need to ` +
+      `know. Say what the consensus is AND where it breaks. No hedging, no ` +
+      `"opinions are mixed" — name the actual split.\n` +
       `- 3 bull arguments and 3 bear arguments, strongest first.\n` +
+      `- "support" is how many posts you saw making that argument — a small ` +
+      `count, not the like count of any one post. Keep them consistent with ` +
+      `each other so they can be compared as bars.\n` +
       `- Exactly the 9 highest-engagement posts you actually found.\n` +
       `- Every handle, quote and number must come from a real post in the search ` +
       `results. Never invent a handle or a post. If you found fewer than 9 real ` +
@@ -72,6 +84,7 @@ export async function searchXDiscourse(topic: string): Promise<DiscourseReport> 
     query: topic,
     postsScanned: raw.posts.length,
     window: "last 24 hours",
+    summary: raw.summary,
     sentiment: { ...raw.sentiment, neutral: 0 },
     arguments: raw.arguments.map((a) => ({ ...a, evidence: [] })),
     posts: raw.posts.map((p, i) => ({

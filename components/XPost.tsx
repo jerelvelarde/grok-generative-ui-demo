@@ -45,6 +45,10 @@ function tint(handle: string) {
 }
 
 export default function XPost({ post, last }: { post: Post; last: boolean }) {
+  // Quoted/reposted results sometimes come back with no display name. Falling
+  // back to the handle keeps the card from rendering a nameless header and a
+  // blank avatar.
+  const name = post.name?.trim() || post.handle;
   const accent =
     post.stance === "bull"
       ? "var(--bull)"
@@ -98,15 +102,50 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
           color: "#fff",
         }}
       >
-        {post.name.charAt(0).toUpperCase()}
+        {name.charAt(0).toUpperCase()}
       </span>
 
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 4, lineHeight: "20px" }}>
-          <span style={{ fontWeight: 700, fontSize: 15, color: "#e7e9ea" }}>{post.name}</span>
-          <span style={{ color: X_DIM, fontSize: 15 }}>@{post.handle}</span>
-          <span style={{ color: X_DIM, fontSize: 15 }}>·</span>
-          <span style={{ color: X_DIM, fontSize: 15 }}>{post.postedAt}</span>
+          <span
+            style={{
+              fontWeight: 700,
+              fontSize: 15,
+              color: "#e7e9ea",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              maxWidth: "45%",
+            }}
+          >
+            {name}
+          </span>
+          {post.verified && (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="#1d9bf0"
+              style={{ flexShrink: 0 }}
+              aria-label="Verified account"
+            >
+              <path d="M12 1.8 14.5 4l3-.3 1 2.9 2.7 1.4-1 2.9 1 2.9-2.7 1.4-1 2.9-3-.3L12 22.2 9.5 20l-3 .3-1-2.9-2.7-1.4 1-2.9-1-2.9L5.5 6.8l1-2.9 3 .3L12 1.8Zm-1.1 13.6 5.6-5.6-1.5-1.5-4.1 4.1-2-2L7.4 12l3.5 3.4Z" />
+            </svg>
+          )}
+          <span
+            style={{
+              color: X_DIM,
+              fontSize: 15,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              minWidth: 0,
+            }}
+          >
+            @{post.handle}
+          </span>
+          <span style={{ color: X_DIM, fontSize: 15, flexShrink: 0 }}>·</span>
+          <span style={{ color: X_DIM, fontSize: 15, flexShrink: 0 }}>{post.postedAt}</span>
         </span>
 
         <span
@@ -124,10 +163,12 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
         <span style={{ display: "flex", gap: 0, justifyContent: "space-between", maxWidth: 420 }}>
           <Action
             hover="#1d9bf0"
+            value={post.replies ? formatCount(post.replies) : undefined}
             path={<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.3-.6L3 21l1.8-4.4A8.3 8.3 0 0 1 3.6 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8.4 8.4z" />}
           />
           <Action
             hover="#00ba7c"
+            value={post.reposts ? formatCount(post.reposts) : undefined}
             path={
               <>
                 <path d="M17 2.5 20.5 6 17 9.5" />

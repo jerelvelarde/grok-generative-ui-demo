@@ -17,8 +17,12 @@ export interface Post {
   text: string;
   stance: Stance;
   likes: number;
+  /** Optional: X shows a blank slot rather than a zero when a count is absent. */
+  replies?: number;
+  reposts?: number;
   views: string;
   postedAt: string;
+  verified?: boolean;
   url: string;
 }
 
@@ -33,6 +37,8 @@ export interface DiscourseReport {
   query: string;
   postsScanned: number;
   window: string;
+  /** grok's read on the discourse, in its own words. Rendered above the charts. */
+  summary: string;
   sentiment: { bull: number; bear: number; neutral: number };
   arguments: Argument[];
   posts: Post[];
@@ -144,6 +150,11 @@ export const REPORT: DiscourseReport = {
   query: "what is X actually saying about grok 4.6?",
   postsScanned: 412,
   window: "last 6 hours",
+  summary:
+    "The launch is landing well on price-to-intelligence, and almost every " +
+    "positive post makes that same trade the headline. The criticism is narrower " +
+    "than the praise but more specific: it finishes less of the task than it " +
+    "starts, and side-by-side builds against Kimi K3 go the other way.",
   sentiment: { bull: 62, bear: 38, neutral: 0 },
   arguments: [
     {
