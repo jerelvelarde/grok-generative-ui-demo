@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { CopilotKit } from "@copilotkit/react-core/v2";
+import "@copilotkit/react-core/v2/styles.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -58,7 +60,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    // `dark` switches CopilotKit v2's own stylesheet to its dark palette.
+    <html lang="en" className="dark">
       <head>
         <link
           href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap"
@@ -66,10 +69,13 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <div style={{ position: "relative", overflow: "hidden", minHeight: "100vh" }}>
-          <Ambient />
-          {children}
-        </div>
+        {/* showDevConsole off: the inspector toast would sit in the recording. */}
+        <CopilotKit runtimeUrl="/api/copilotkit" showDevConsole={false}>
+          <div style={{ position: "relative", overflow: "hidden", minHeight: "100vh" }}>
+            <Ambient />
+            {children}
+          </div>
+        </CopilotKit>
       </body>
     </html>
   );

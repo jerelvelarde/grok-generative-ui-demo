@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Grok 4.6 × CopilotKit — generative UI
 
-## Getting Started
+`grok-4.6` searches X server-side, then composes this dashboard out of real React
+components through CopilotKit frontend tools. No page reload, no fixed layout —
+the agent decides which components appear.
 
-First, run the development server:
+## Run
 
 ```bash
+npm install
+echo "XAI_API_KEY=xai-..." > .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then ask: **what is X saying about grok 4.6?**
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Follow up with **just the critics** — the agent does *not* search again. It
+re-renders from context it already has.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it works
 
-## Learn More
+```
+you ──▶ CopilotKit runtime ──▶ BuiltInAgent(model: xai.responses("grok-4.6"))
+                                     │
+                                     ├─ searchX          (backend tool)
+                                     │    └─ xai.tools.xSearch()  ← runs on xAI, no X API keys
+                                     │
+                                     └─ renderSentimentSplit  ┐
+                                        renderArgumentMap     ├─ frontend tools → your UI
+                                        renderReceipts        ┘
+```
 
-To learn more about Next.js, take a look at the following resources:
+### Why `searchX` wraps `x_search` instead of exposing it directly
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+xAI's Responses API runs server-side tools (`x_search`) on their infrastructure,
+and per the AI SDK provider docs it will not accept client-side function tools in
+the same request. CopilotKit frontend tools *are* client-side function tools.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+So `x_search` never appears alongside them. It runs inside `lib/x-search.ts`, in
+its own isolated call where it is the only tool, and a second tool-free call
+structures the result. The agent only ever sees our `searchX` tool. Nothing here
+depends on mixing the two.
 
-## Deploy on Vercel
+### Why a model instance, not a model string
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`BuiltInAgent` accepts `BuiltInAgentModel | LanguageModel`. Passing the string
+`"xai:grok-4.6"` would route through the built-in provider list; passing
+`xai.responses("grok-4.6")` points it at xAI's Responses API directly, which is
+what makes the server-side tools available at all.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Note `maxSteps` defaults to **1**. It is set to 10 here — at the default the agent
+would call `searchX` and stop before rendering anything.
+
+## Versions
+
+| Package | Version |
+|---|---|
+| `@copilotkit/*` | 1.67.1 (v2 API, `/v2` subpath) |
+| `ai` | 6.0.253 |
+| `@ai-sdk/xai` | 3.0.120 |
+
+`@ai-sdk/xai@4.x` emits `LanguageModelV4`, which `ai@6.0.253` does not accept —
+it wants V2/V3. `3.0.120` pins the same `@ai-sdk/provider@3.0.15` as `ai@6.0.253`.
+Don't bump it without checking that pairing.
+
+## Recording notes
+
+- `@copilotkit/web-inspector` auto-mounts `<cpk-web-inspector>` and floats a
+  launcher bottom-right. `showDevConsole={false}` does not remove it; it is
+  hidden via CSS in `app/globals.css`.
+- `lib/discourse.ts` holds a fixture captured from real X search on 2026-08-12,
+  used for offline UI iteration.
