@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import Image from "next/image";
 import {
   CopilotChatView,
@@ -59,12 +59,6 @@ export default function Page() {
   });
   const { copilotkit } = useCopilotKit();
 
-  /**
-   * `docked` only changes the box the chat lives in — centered while the thread
-   * is empty, docked to the rail once it starts. The chat itself never
-   * unmounts, so the conversation carries across the transition.
-   */
-  const [docked, setDocked] = useState(false);
 
   // The search, as a FRONTEND tool. Uniform with the render tools so all five
   // reach the model through the same path.
@@ -190,8 +184,8 @@ export default function Page() {
     async (text: string) => {
       const q = text.trim();
       if (!q) return;
-      setDocked(true);
-      // Wireframes go up on the click, not on the model's first tool call.
+      // Clears the previous answer and marks the run as in flight. The canvas
+      // stays closed until real panels arrive — see `docked` below.
       panelStore.beginSearch();
       agent.addMessage({ id: crypto.randomUUID(), role: "user", content: q });
       await copilotkit.runAgent({ agent });
@@ -200,18 +194,23 @@ export default function Page() {
   );
 
   const report = toReport(panels, "");
-  const hasPanels = panels.order.length > 0;
 
   /**
-   * Dock on the agent's signal, not on which input was used. `searchX` flips
-   * `pending` the moment it runs, so typing straight into the composer docks
-   * the same way the suggestion pills do.
+   * Three states, and the middle one is the reason this is derived rather than
+   * stored:
+   *
+   *   idle      — hero, composer, suggestions. Canvas closed.
+   *   searching — hero collapses, the transcript takes its place so the run is
+   *               visible (thinking, then the searchX chip). Canvas still
+   *               CLOSED. An earlier version opened it here and parked four
+   *               empty wireframes on screen for the ~60s the search takes;
+   *               they read as a broken layout, not as anticipation.
+   *   docked    — the first real panel has landed. Canvas opens, chat moves to
+   *               the rail, and panels paint in as each render tool lands.
    */
-  useEffect(() => {
-    if (panels.pending || panels.order.length > 0) setDocked(true);
-  }, [panels.pending, panels.order.length]);
-
-  const PENDING: PanelId[] = ["summary", "sentiment", "arguments", "receipts"];
+  const docked = panels.order.length > 0;
+  const searching = panels.pending && !docked;
+  const busy = searching || docked;
 
   /** Panel body by id, so the pending and settled passes stay in sync. */
   const renderPanel = (id: PanelId) => {
@@ -226,40 +225,29 @@ export default function Page() {
    * left, the real post feed on the right at full width so the posts read as
    * posts rather than as a truncated list.
    */
-  const canvas = (ids: PanelId[], pendingPhase: boolean) => {
+  const canvas = (ids: PanelId[]) => {
     const left = ids.filter((id) => id === "summary" || id === "sentiment" || id === "arguments");
     const right = ids.filter((id) => id === "receipts");
 
-    const frame = (id: PanelId, minHeight?: number) => (
-      <PaintFrame
-        key={id}
-        component={LABEL[id]}
-        id={id}
-        ghostRender={!pendingPhase}
-        lockPhase={pendingPhase ? "wireframe" : undefined}
-        showLabel={pendingPhase}
-      >
-        {pendingPhase ? (
-          <div style={{ height: minHeight }} />
-        ) : (
-          <div
-            className="panel"
-            style={
-              id === "receipts"
-                ? { display: "flex", flexDirection: "column", minHeight: 0, height: "100%" }
-                : undefined
-            }
-          >
-            {renderPanel(id)}
-          </div>
-        )}
+    const frame = (id: PanelId) => (
+      <PaintFrame key={id} component={LABEL[id]} id={id} ghostRender showLabel={false}>
+        <div
+          className="panel"
+          style={
+            id === "receipts"
+              ? { display: "flex", flexDirection: "column", minHeight: 0, height: "100%" }
+              : undefined
+          }
+        >
+          {renderPanel(id)}
+        </div>
       </PaintFrame>
     );
 
     return (
       <PaintSurface
         theme="none"
-        staggerStep={pendingPhase ? 160 : 200}
+        staggerStep={200}
         style={{
           display: "grid",
           gridTemplateColumns: "minmax(0, 1fr) minmax(340px, 0.85fr)",
@@ -277,12 +265,10 @@ export default function Page() {
             overflowY: "auto",
           }}
         >
-          {left.map((id) =>
-            frame(id, id === "summary" ? 104 : id === "sentiment" ? 96 : 190),
-          )}
+          {left.map((id) => frame(id))}
         </div>
         <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
-          {right.map((id) => frame(id, 320))}
+          {right.map((id) => frame(id))}
         </div>
       </PaintSurface>
     );
@@ -362,11 +348,7 @@ export default function Page() {
                 transition: "opacity 320ms ease 120ms",
               }}
             >
-              {panels.pending
-                ? canvas(PENDING, true)
-                : hasPanels
-                  ? canvas(panels.order, false)
-                  : null}
+              {docked ? canvas(panels.order) : null}
             </section>
 
             {/*
@@ -395,9 +377,9 @@ export default function Page() {
                 style={{
                   overflow: "hidden",
                   textAlign: "center",
-                  maxHeight: docked ? 0 : 260,
-                  opacity: docked ? 0 : 1,
-                  marginBottom: docked ? 0 : 26,
+                  maxHeight: busy ? 0 : 260,
+                  opacity: busy ? 0 : 1,
+                  marginBottom: busy ? 0 : 26,
                   transition: "max-height 420ms ease, opacity 260ms ease, margin 420ms ease",
                 }}
               >
@@ -426,22 +408,28 @@ export default function Page() {
                 </p>
               </div>
 
-              {/* Transcript — only occupies space once docked. */}
+              {/*
+                Transcript. Visible from the moment the run starts, not from
+                the moment the canvas opens — during the ~60s search this is
+                the ONLY thing telling you the agent is working, so it takes
+                the hero's place instead of staying collapsed.
+              */}
               <div
                 className="chat-scroll"
                 style={{
-                  flex: docked ? 1 : "none",
+                  flex: busy ? 1 : "none",
                   minHeight: 0,
-                  height: docked ? "auto" : 0,
-                  opacity: docked ? 1 : 0,
+                  height: busy ? "auto" : 0,
+                  maxHeight: searching ? "46vh" : undefined,
+                  opacity: busy ? 1 : 0,
                   overflow: "hidden",
-                  transition: "opacity 280ms ease 160ms",
+                  transition: "opacity 280ms ease 120ms",
                 }}
               >
                 {scrollView}
               </div>
 
-              <div style={{ flexShrink: 0, marginTop: docked ? 10 : 0 }}>{input}</div>
+              <div style={{ flexShrink: 0, marginTop: busy ? 10 : 0 }}>{input}</div>
 
               <div
                 style={{
@@ -450,9 +438,9 @@ export default function Page() {
                   flexWrap: "wrap",
                   justifyContent: "center",
                   overflow: "hidden",
-                  maxHeight: docked ? 0 : 60,
-                  opacity: docked ? 0 : 1,
-                  marginTop: docked ? 0 : 16,
+                  maxHeight: busy ? 0 : 60,
+                  opacity: busy ? 0 : 1,
+                  marginTop: busy ? 0 : 16,
                   transition: "max-height 380ms ease, opacity 240ms ease, margin 380ms ease",
                 }}
               >
