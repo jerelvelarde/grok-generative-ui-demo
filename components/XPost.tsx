@@ -144,8 +144,14 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
           >
             @{post.handle}
           </span>
-          <span style={{ color: X_DIM, fontSize: 15, flexShrink: 0 }}>·</span>
-          <span style={{ color: X_DIM, fontSize: 15, flexShrink: 0 }}>{post.postedAt}</span>
+          {/* The model does not always return an age. Rendering the separator
+              unconditionally leaves a dangling "·" on those cards. */}
+          {post.postedAt?.trim() && (
+            <>
+              <span style={{ color: X_DIM, fontSize: 15, flexShrink: 0 }}>·</span>
+              <span style={{ color: X_DIM, fontSize: 15, flexShrink: 0 }}>{post.postedAt}</span>
+            </>
+          )}
         </span>
 
         <span
@@ -185,7 +191,7 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
           />
           <Action
             hover="#1d9bf0"
-            value={post.views}
+            value={post.views?.trim() || undefined}
             path={
               <>
                 <path d="M4 20V13" />

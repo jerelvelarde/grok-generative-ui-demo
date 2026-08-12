@@ -72,6 +72,9 @@ export async function searchXDiscourse(topic: string): Promise<DiscourseReport> 
       `count, not the like count of any one post. Keep them consistent with ` +
       `each other so they can be compared as bars.\n` +
       `- Exactly the 9 highest-engagement posts you actually found.\n` +
+      `- EVERY post field is required. postedAt and views are the two you are ` +
+      `most likely to drop — do not. If a count is genuinely unknown use 0 for ` +
+      `numbers, but postedAt and views must always be real values.\n` +
       `- Every handle, quote and number must come from a real post in the search ` +
       `results. Never invent a handle or a post. If you found fewer than 9 real ` +
       `posts, return fewer.\n` +
