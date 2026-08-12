@@ -1,115 +1,121 @@
 @import "tailwindcss";
 @import "../styles/paint-loading.css";
 
+/**
+ * Dark surface built on the VERIFIED CopilotKit brand palette.
+ *
+ * Deliberate deviation: brand rules say product UI should avoid dark by
+ * default. This is a launch/social surface authored to live on X, and
+ * #010507 is a Verified approved brand context with "reversed wordmark +
+ * colored symbol" as the documented dark treatment.
+ *
+ * Every accent below is a verified token. Panel/border alphas are
+ * implementation defaults (dark analogs of the light glass recipe), not
+ * verified tokens.
+ */
 :root {
-    --surface-main: #dedee9;
-    --surface-background: #dbdbe5;
-    --surface-container: #ffffff;
-    --surface-containerHovered: #fafcfa;
-    --border-default: #ffffff;
-    --border-container: #dbdbe5;
-    --text-primary: #010507;
-    --text-secondary: #57575b;
-    --text-disabled: #838389;
-    --text-invert: #ffffff;
-    --white-50: rgba(255, 255, 255, 0.5);
-    --white-70: rgba(255, 255, 255, 0.7);
-    --white-65: rgba(255, 255, 255, 0.65);
+    /* Verified brand */
+    --ink: #010507;          /* grey/1000 — approved dark context */
+    --mint: #85ecce;         /* mint/400 */
+    --mint-dim: #189370;     /* mint/800 */
+    --lilac: #bec2ff;        /* lilac/400 */
+    --orange: #ffac4d;       /* orange/400 */
+    --yellow: #fff388;       /* yellow/400 */
+    --red: #fa5f67;          /* Red/400 */
+    --grey-600: #afafb7;
+    --grey-700: #838389;
 
-    /* Sentiment accents — derived from the CopilotKit accent washes so the
-       charts sit inside the palette instead of fighting it. */
-    --bull: #3f8f6b;
-    --bull-wash: rgba(63, 143, 107, 0.14);
-    --bear: #c2523f;
-    --bear-wash: rgba(194, 82, 63, 0.14);
+    /* Implementation defaults — dark analogs of the glass recipe */
+    --panel: rgba(255, 255, 255, 0.028);
+    --panel-hi: rgba(255, 255, 255, 0.055);
+    --line: rgba(255, 255, 255, 0.075);
+    --line-hi: rgba(255, 255, 255, 0.14);
+
+    --text: #ffffff;
+    --text-2: var(--grey-600);
+    --text-3: var(--grey-700);
+
+    /* Semantic */
+    --bull: var(--mint);
+    --bull-wash: rgba(133, 236, 206, 0.09);
+    --bear: var(--red);
+    --bear-wash: rgba(250, 95, 103, 0.09);
+    --agent: var(--lilac);
+
+    --r: 10px;
 }
 
 * { box-sizing: border-box; }
 
+html, body { background: var(--ink); }
+
 body {
     margin: 0;
-    background: var(--surface-main);
-    color: var(--text-primary);
+    color: var(--text);
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv02", "cv03";
 }
 
+/* Spline Sans Mono — technical annotation only, never a reading face. */
 .mono {
     font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, monospace;
+    font-variant-ligatures: none;
 }
 
-/* Frosted glass card — the CopilotKit signature surface. */
-.glass {
-    background: rgba(255, 255, 255, 0.5);
-    border: 2px solid #ffffff;
-    border-radius: 8px;
+/* Uppercase mono = label. Lowercase mono = code-like. Per brand rules. */
+.label {
+    font-family: "Spline Sans Mono", ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-3);
 }
 
-.glass-solid {
-    background: #ffffff;
-    border: 2px solid #ffffff;
-    border-radius: 8px;
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
 }
 
-/* Section label with the extending hairline. */
 .section-title {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 4px;
-    margin-bottom: 8px;
-}
-
-.section-title span {
-    font-size: 10px;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-secondary);
-    white-space: nowrap;
+    gap: 10px;
+    margin-bottom: 14px;
 }
 
 .section-title .rule {
     flex: 1;
     height: 1px;
-    background: var(--border-container);
+    background: var(--line);
 }
 
-.tag {
-    font-size: 12px;
-    line-height: 1.4;
-    padding: 2px 6px;
+.pill {
+    font-family: "Spline Sans Mono", ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    padding: 3px 8px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.65);
-    color: var(--text-primary);
+    border: 1px solid var(--line);
+    color: var(--text-2);
     white-space: nowrap;
 }
 
-.tag-solid {
-    background: var(--text-primary);
-    color: var(--text-invert);
-}
-
-@keyframes bar-grow {
-    from { transform: scaleX(0); }
-    to   { transform: scaleX(1); }
-}
-
-@keyframes fade-up {
-    from { opacity: 0; transform: translateY(6px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes caret-blink {
-    0%, 49%   { opacity: 1; }
-    50%, 100% { opacity: 0; }
-}
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fade-up  { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes blink    { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes pulse    { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
 .caret {
     display: inline-block;
-    width: 2px;
-    height: 1em;
-    background: var(--text-primary);
+    width: 8px;
+    height: 17px;
+    background: var(--mint);
     vertical-align: text-bottom;
-    animation: caret-blink 1s steps(1) infinite;
+    animation: blink 1s steps(1) infinite;
 }
+
+.live { animation: pulse 1.2s ease-in-out infinite; }
+
+/* Paint-in reveal reads on dark by default — no .paint-light here. */

@@ -8,34 +8,49 @@ export const metadata: Metadata = {
 };
 
 /**
- * The six blur circles are the CopilotKit depth cue. They sit at zIndex 0
- * behind everything; every content surface carries zIndex 1.
+ * Ambient layer: the Verified CopilotKit cover gradient at low opacity plus a
+ * low-contrast dot field. Both sit behind content and never carry legibility.
  */
-function BackgroundCircles() {
-  const circles = [
-    { width: 446, height: 446, left: 1040, top: 11, background: "rgba(255, 172, 77, 0.2)" },
-    { width: 609, height: 609, left: 1339, top: 625, background: "#C9C9DA" },
-    { width: 609, height: 609, left: 670, top: -365, background: "#C9C9DA" },
-    { width: 609, height: 609, left: 508, top: 702, background: "#F3F3FC" },
-    { width: 446, height: 446, left: 128, top: 331, background: "rgba(255, 243, 136, 0.3)" },
-    { width: 446, height: 446, left: -205, top: 803, background: "rgba(255, 172, 77, 0.2)" },
-  ];
-
+function Ambient() {
   return (
-    <>
-      {circles.map((c, i) => (
-        <div
-          key={i}
-          style={{
-            position: "absolute",
-            borderRadius: "50%",
-            filter: "blur(103px)",
-            zIndex: 0,
-            ...c,
-          }}
-        />
-      ))}
-    </>
+    <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 0, overflow: "hidden" }}>
+      <div
+        style={{
+          position: "absolute",
+          top: "-38%",
+          left: "-12%",
+          width: "124%",
+          height: "78%",
+          background:
+            "linear-gradient(90deg, #BEC2FF 0%, #85ECCE 45.673%, #FFAC4D 100%)",
+          opacity: 0.14,
+          filter: "blur(160px)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: "-30%",
+          right: "-10%",
+          width: "60%",
+          height: "58%",
+          borderRadius: "50%",
+          background: "#BEC2FF",
+          opacity: 0.06,
+          filter: "blur(150px)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          backgroundImage: "radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
+          maskImage: "radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 78%)",
+          WebkitMaskImage: "radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 78%)",
+        }}
+      />
+    </div>
   );
 }
 
@@ -51,16 +66,8 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <div
-          className="paint-light"
-          style={{
-            position: "relative",
-            overflow: "hidden",
-            minHeight: "100vh",
-            padding: 8,
-          }}
-        >
-          <BackgroundCircles />
+        <div style={{ position: "relative", overflow: "hidden", minHeight: "100vh" }}>
+          <Ambient />
           {children}
         </div>
       </body>

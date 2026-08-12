@@ -18,16 +18,9 @@ function Column({
 
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
-        <span style={{ width: 6, height: 6, borderRadius: "50%", background: color }} />
-        <span
-          style={{
-            fontSize: 10,
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-            color: "var(--text-secondary)",
-          }}
-        >
+      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 10 }}>
+        <span style={{ width: 5, height: 5, borderRadius: "50%", background: color }} />
+        <span className="label" style={{ color }}>
           {label}
         </span>
       </div>
@@ -37,22 +30,33 @@ function Column({
           <div
             key={a.claim}
             style={{
+              position: "relative",
               background: wash,
-              borderRadius: 4,
-              padding: "10px 12px",
-              animation: `fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 70}ms both`,
+              border: "1px solid var(--line)",
+              borderRadius: 8,
+              padding: "12px 14px",
+              overflow: "hidden",
+              animation: `fade-up 400ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 75}ms both`,
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 500, lineHeight: "20px", marginBottom: 8 }}>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 500,
+                lineHeight: "20px",
+                marginBottom: 10,
+                letterSpacing: "-0.01em",
+              }}
+            >
               {a.claim}
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div
                 style={{
                   flex: 1,
-                  height: 3,
+                  height: 2,
                   borderRadius: 9999,
-                  background: "rgba(255,255,255,0.6)",
+                  background: "rgba(255,255,255,0.07)",
                   overflow: "hidden",
                 }}
               >
@@ -62,15 +66,15 @@ function Column({
                     height: "100%",
                     background: color,
                     transformOrigin: "left",
-                    animation: `bar-grow 480ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 70 + 120}ms both`,
+                    animation: `bar-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 75 + 140}ms both`,
                   }}
                 />
               </div>
               <span
                 className="mono"
-                style={{ fontSize: 10, color: "var(--text-disabled)", whiteSpace: "nowrap" }}
+                style={{ fontSize: 10, color: "var(--text-3)", whiteSpace: "nowrap" }}
               >
-                {a.support} posts
+                {a.support}
               </span>
             </div>
           </div>
@@ -86,13 +90,13 @@ export default function ArgumentMap({ report }: { report: DiscourseReport }) {
   const max = Math.max(...report.arguments.map((a) => a.support), 1);
 
   return (
-    <div style={{ padding: "18px 20px" }}>
+    <div style={{ padding: "20px 22px" }}>
       <div className="section-title">
-        <span>Argument map</span>
+        <span className="label">Argument map</span>
         <div className="rule" />
       </div>
 
-      <div style={{ display: "flex", gap: 12 }}>
+      <div style={{ display: "flex", gap: 14 }}>
         {bull.length > 0 && <Column label="Bull case" stance="bull" args={bull} max={max} />}
         {bear.length > 0 && <Column label="Bear case" stance="bear" args={bear} max={max} />}
       </div>

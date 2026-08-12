@@ -2,13 +2,13 @@
 
 import { formatCount, type DiscourseReport, type Post } from "@/lib/discourse";
 
-function Row({ post, index }: { post: Post; index: number }) {
+function Row({ post, index, last }: { post: Post; index: number; last: boolean }) {
   const color =
     post.stance === "bull"
       ? "var(--bull)"
       : post.stance === "bear"
         ? "var(--bear)"
-        : "var(--text-disabled)";
+        : "var(--text-3)";
 
   return (
     <a
@@ -17,89 +17,105 @@ function Row({ post, index }: { post: Post; index: number }) {
       rel="noreferrer"
       style={{
         display: "flex",
-        gap: 10,
-        padding: "10px 12px",
-        borderRadius: 4,
+        gap: 12,
+        padding: "12px 6px",
+        borderBottom: last ? "none" : "1px solid var(--line)",
         textDecoration: "none",
         color: "inherit",
-        animation: `fade-up 360ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 55}ms both`,
+        transition: "background 140ms ease",
+        animation: `fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 55}ms both`,
       }}
-      onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.5)")}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--panel-hi)")}
       onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
     >
+      {/* stance spine — the only color in the row */}
       <span
         style={{
           flexShrink: 0,
-          width: 28,
-          height: 28,
-          borderRadius: "50%",
-          background: "var(--surface-background)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: 12,
-          fontWeight: 600,
-          color: "var(--text-secondary)",
+          width: 2,
+          borderRadius: 9999,
+          background: color,
+          opacity: 0.85,
         }}
-      >
-        {post.name.charAt(0).toUpperCase()}
-      </span>
+      />
 
       <span style={{ minWidth: 0, flex: 1 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-          <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.25 }}>{post.name}</span>
-          <span className="mono" style={{ fontSize: 12, color: "var(--text-disabled)" }}>
+        <span style={{ display: "flex", alignItems: "baseline", gap: 7, marginBottom: 3 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: "-0.01em" }}>
+            {post.name}
+          </span>
+          <span className="mono" style={{ fontSize: 11, color: "var(--text-3)" }}>
             @{post.handle}
           </span>
-          <span style={{ fontSize: 12, color: "var(--text-disabled)" }}>· {post.postedAt}</span>
+          <span className="mono" style={{ fontSize: 11, color: "var(--text-3)" }}>
+            · {post.postedAt}
+          </span>
           <span
-            style={{
-              marginLeft: "auto",
-              width: 5,
-              height: 5,
-              borderRadius: "50%",
-              background: color,
-              flexShrink: 0,
-            }}
-          />
+            className="mono"
+            style={{ marginLeft: "auto", fontSize: 10, color: "var(--text-3)", flexShrink: 0 }}
+          >
+            {formatCount(post.likes)} ♥ · {post.views}
+          </span>
         </span>
 
         <span
           style={{
             display: "block",
-            fontSize: 12,
-            lineHeight: 1.625,
-            color: "var(--text-disabled)",
-            marginBottom: 4,
+            fontSize: 13,
+            lineHeight: 1.55,
+            color: "var(--text-2)",
           }}
         >
           {post.text}
-        </span>
-
-        <span className="mono" style={{ fontSize: 10, color: "var(--text-disabled)" }}>
-          {formatCount(post.likes)} likes · {post.views} views
         </span>
       </span>
     </a>
   );
 }
 
-export default function ReceiptsTable({ report }: { report: DiscourseReport }) {
+/**
+ * `limit` keeps the settled dashboard inside a 16:9 frame. Without it the
+ * receipts list runs past the fold and the hero still gets cut.
+ */
+export default function ReceiptsTable({
+  report,
+  limit = 5,
+}: {
+  report: DiscourseReport;
+  limit?: number;
+}) {
+  const shown = report.posts.slice(0, limit);
+  const rest = report.posts.length - shown.length;
+
   return (
-    <div style={{ padding: "18px 20px" }}>
+    <div style={{ padding: "20px 22px" }}>
       <div className="section-title">
-        <span>Receipts</span>
+        <span className="label">Receipts</span>
         <div className="rule" />
-        <span className="mono" style={{ fontSize: 10, color: "var(--text-disabled)" }}>
+        <span className="mono" style={{ fontSize: 10, color: "var(--text-3)" }}>
           {report.posts.length} cited
         </span>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {report.posts.map((p, i) => (
-          <Row key={p.id} post={p} index={i} />
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {shown.map((p, i) => (
+          <Row key={p.id} post={p} index={i} last={i === shown.length - 1 && rest === 0} />
         ))}
       </div>
+
+      {rest > 0 && (
+        <div
+          className="mono"
+          style={{
+            paddingTop: 12,
+            fontSize: 11,
+            color: "var(--text-3)",
+            animation: `fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) ${shown.length * 55}ms both`,
+          }}
+        >
+          + {rest} more
+        </div>
+      )}
     </div>
   );
 }

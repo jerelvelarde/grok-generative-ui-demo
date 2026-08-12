@@ -6,33 +6,54 @@ export default function SentimentSplit({ report }: { report: DiscourseReport }) 
   const { bull, bear } = report.sentiment;
 
   return (
-    <div style={{ padding: "18px 20px" }}>
+    <div style={{ padding: "20px 22px" }}>
       <div className="section-title">
-        <span>Sentiment</span>
+        <span className="label">Sentiment</span>
         <div className="rule" />
-        <span className="mono" style={{ fontSize: 10, color: "var(--text-disabled)" }}>
+        <span className="mono" style={{ fontSize: 10, color: "var(--text-3)" }}>
           {report.postsScanned} posts · {report.window}
         </span>
       </div>
 
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 14 }}>
-        <span style={{ fontSize: 40, lineHeight: "46px", fontWeight: 600, letterSpacing: "-0.02em" }}>
-          {bull}%
-        </span>
-        <span style={{ fontSize: 14, fontWeight: 500, color: "var(--bull)" }}>positive</span>
-        <span style={{ marginLeft: "auto", fontSize: 20, lineHeight: "24px", fontWeight: 500, color: "var(--text-secondary)" }}>
-          {bear}%
-        </span>
-        <span style={{ fontSize: 14, fontWeight: 500, color: "var(--bear)" }}>critical</span>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 14, marginBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <span
+            style={{
+              fontSize: 44,
+              lineHeight: "44px",
+              fontWeight: 600,
+              letterSpacing: "-0.03em",
+              color: bull > 0 ? "var(--bull)" : "var(--text-3)",
+            }}
+          >
+            {bull}%
+          </span>
+          <span style={{ fontSize: 13, color: "var(--text-2)" }}>positive</span>
+        </div>
+
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "baseline", gap: 8 }}>
+          <span style={{ fontSize: 13, color: "var(--text-2)" }}>critical</span>
+          <span
+            style={{
+              fontSize: 44,
+              lineHeight: "44px",
+              fontWeight: 600,
+              letterSpacing: "-0.03em",
+              color: bear > 0 ? "var(--bear)" : "var(--text-3)",
+            }}
+          >
+            {bear}%
+          </span>
+        </div>
       </div>
 
       <div
         style={{
           display: "flex",
-          height: 10,
+          gap: 2,
+          height: 6,
           borderRadius: 9999,
           overflow: "hidden",
-          background: "var(--surface-background)",
         }}
       >
         {bull > 0 && (
@@ -40,8 +61,9 @@ export default function SentimentSplit({ report }: { report: DiscourseReport }) 
             style={{
               width: `${bull}%`,
               background: "var(--bull)",
+              borderRadius: 9999,
               transformOrigin: "left",
-              animation: "bar-grow 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+              animation: "bar-grow 560ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           />
         )}
@@ -50,8 +72,9 @@ export default function SentimentSplit({ report }: { report: DiscourseReport }) 
             style={{
               width: `${bear}%`,
               background: "var(--bear)",
+              borderRadius: 9999,
               transformOrigin: "left",
-              animation: "bar-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both",
+              animation: "bar-grow 560ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both",
             }}
           />
         )}
