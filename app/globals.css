@@ -159,8 +159,18 @@ body {
 
 [data-testid="copilot-chat-textarea"]::placeholder { color: var(--text-3) !important; }
 
-/* Messages sit flush in the rail — the surrounding panel is the frame. */
+/* Messages sit flush in the rail — the surrounding panel is the frame.
+ *
+ * `.copilotKitUserMessage` is the full-width flex-column WRAPPER (it also holds
+ * the hover toolbar), not the bubble. Styling it paints a full-width box with
+ * the bubble floating inside. The bubble is its first child. */
 .copilotKitUserMessage {
+    background: transparent !important;
+    border: none !important;
+    padding-top: 1rem !important;
+}
+
+.copilotKitUserMessage > div:first-child {
     background: var(--panel-hi) !important;
     border: 1px solid var(--line) !important;
     color: var(--text) !important;
