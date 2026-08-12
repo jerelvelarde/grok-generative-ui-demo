@@ -7,6 +7,11 @@ agent decides which components appear and what goes in them.
 Every post it renders is a real post it found. Nothing on screen is authored by
 hand.
 
+[![grok-4.6 composing the dashboard](assets/demo-poster.png)](assets/demo.mp4)
+
+**[▶ Watch the run](assets/demo.mp4)** — one question, five tool calls, real
+posts.
+
 ## Run
 
 ```bash
