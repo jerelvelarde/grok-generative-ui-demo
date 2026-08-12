@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "../styles/paint-loading.css";
+
+:root {
+    --surface-main: #dedee9;
+    --surface-background: #dbdbe5;
+    --surface-container: #ffffff;
+    --surface-containerHovered: #fafcfa;
+    --border-default: #ffffff;
+    --border-container: #dbdbe5;
+    --text-primary: #010507;
+    --text-secondary: #57575b;
+    --text-disabled: #838389;
+    --text-invert: #ffffff;
+    --white-50: rgba(255, 255, 255, 0.5);
+    --white-70: rgba(255, 255, 255, 0.7);
+    --white-65: rgba(255, 255, 255, 0.65);
+
+    /* Sentiment accents — derived from the CopilotKit accent washes so the
+       charts sit inside the palette instead of fighting it. */
+    --bull: #3f8f6b;
+    --bull-wash: rgba(63, 143, 107, 0.14);
+    --bear: #c2523f;
+    --bear-wash: rgba(194, 82, 63, 0.14);
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--surface-main);
+    color: var(--text-primary);
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+    font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Frosted glass card — the CopilotKit signature surface. */
+.glass {
+    background: rgba(255, 255, 255, 0.5);
+    border: 2px solid #ffffff;
+    border-radius: 8px;
+}
+
+.glass-solid {
+    background: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 8px;
+}
+
+/* Section label with the extending hairline. */
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px;
+    margin-bottom: 8px;
+}
+
+.section-title span {
+    font-size: 10px;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.section-title .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--border-container);
+}
+
+.tag {
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 2px 6px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.65);
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.tag-solid {
+    background: var(--text-primary);
+    color: var(--text-invert);
+}
+
+@keyframes bar-grow {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+}
+
+@keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes caret-blink {
+    0%, 49%   { opacity: 1; }
+    50%, 100% { opacity: 0; }
+}
+
+.caret {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    background: var(--text-primary);
+    vertical-align: text-bottom;
+    animation: caret-blink 1s steps(1) infinite;
+}
