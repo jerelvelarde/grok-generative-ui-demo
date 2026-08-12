@@ -2,29 +2,12 @@ import {
   CopilotRuntime,
   copilotRuntimeNextJSAppRouterEndpoint,
 } from "@copilotkit/runtime";
-import { BuiltInAgent, defineTool } from "@copilotkit/runtime/v2";
+import { BuiltInAgent } from "@copilotkit/runtime/v2";
 import { xai } from "@ai-sdk/xai";
-import { z } from "zod";
 import { NextRequest } from "next/server";
-import { searchXDiscourse, MODEL_ID } from "@/lib/x-search";
+import { MODEL_ID } from "@/lib/x-search";
 
 export const maxDuration = 300;
-
-/**
- * The only backend tool. Everything it returns is handed to the model, which
- * then decides which frontend components to render.
- */
-const searchX = defineTool({
-  name: "searchX",
-  description:
-    "Search X (Twitter) for the live discourse on a topic and return a structured " +
-    "report: sentiment split, the strongest arguments for and against, and the " +
-    "posts backing them. Call this once, before rendering anything.",
-  parameters: z.object({
-    topic: z.string().describe("what to search X for, e.g. 'grok 4.6'"),
-  }),
-  execute: async ({ topic }) => searchXDiscourse(topic),
-});
 
 const agent = new BuiltInAgent({
   // A LanguageModel instance, not a model string — this is what points
@@ -33,8 +16,6 @@ const agent = new BuiltInAgent({
 
   // Default is 1, which would stop the agent after searchX and never render.
   maxSteps: 10,
-
-  tools: [searchX],
 
   prompt: [
     "You are a discourse analyst embedded in a live dashboard.",
@@ -49,9 +30,13 @@ const agent = new BuiltInAgent({
     "need to change, with the filtered data. Reusing context instead of",
     "re-searching is the point.",
     "",
-    "Never invent posts, handles or numbers. Only use what searchX returned.",
-    "Keep any text you write to one short sentence — the UI is the answer, not",
-    "your prose.",
+    "HARD RULES:",
+    "  - Never invent posts, handles or numbers. Only use what searchX returned.",
+    "  - Never describe the data in prose. Do not list sentiment, arguments or",
+    "    posts in your message — rendering them IS your answer.",
+    "  - Never say the dashboard is updated unless you actually called the render",
+    "    tools in this turn.",
+    "  - Your entire message must be at most one short sentence.",
   ].join("\n"),
 });
 

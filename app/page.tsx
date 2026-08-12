@@ -8,7 +8,7 @@ import { PaintFrame, PaintSurface } from "@/components/paint/PaintFrame";
 import SentimentSplit from "@/components/SentimentSplit";
 import ArgumentMap from "@/components/ArgumentMap";
 import ReceiptsTable from "@/components/ReceiptsTable";
-import { panelStore, toReport, usePanels } from "@/lib/panel-store";
+import { panelStore, toReport, usePanels, type PanelId } from "@/lib/panel-store";
 
 const SUGGESTIONS = [
   "what is X saying about grok 4.6?",
@@ -47,6 +47,30 @@ export default function Page() {
    * continuous and the thread survives it.
    */
   const [docked, setDocked] = useState(false);
+
+  // The search, as a FRONTEND tool. Uniform with the render tools so all four
+  // reach the model through the same path.
+  useFrontendTool({
+    name: "searchX",
+    description:
+      "Search X for the live discourse on a topic. Returns sentiment split, the " +
+      "strongest arguments for and against, and the posts backing them. Call once " +
+      "per new topic, before rendering.",
+    parameters: z.object({
+      topic: z.string().describe("what to search X for, e.g. 'grok 4.6'"),
+    }),
+    handler: async ({ topic }) => {
+      panelStore.beginSearch();
+      const res = await fetch("/api/x-search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic }),
+      });
+      if (!res.ok) throw new Error(`x-search failed: ${res.status}`);
+      return res.json();
+    },
+    render: ({ status }) => <ToolChip label="searchX · x_search" status={status} />,
+  });
 
   useFrontendTool({
     name: "renderSentimentSplit",
@@ -119,6 +143,7 @@ export default function Page() {
       if (!q) return;
       setDraft("");
       setDocked(true);
+      panelStore.beginSearch();
       agent.addMessage({ id: crypto.randomUUID(), role: "user", content: q });
       await agent.runAgent();
     },
@@ -127,6 +152,7 @@ export default function Page() {
 
   const report = toReport(panels, draft);
   const hasPanels = panels.order.length > 0;
+  const PENDING: PanelId[] = ["sentiment", "arguments", "receipts"];
 
   return (
     <main
@@ -184,7 +210,32 @@ export default function Page() {
             transition: "opacity 320ms ease 120ms",
           }}
         >
-          {hasPanels ? (
+          {panels.pending ? (
+            // Canvas is alive from the first second: the three components sit in
+            // the wireframe phase until the agent's render tools land.
+            <PaintSurface
+              theme="none"
+              staggerStep={160}
+              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+            >
+              {PENDING.map((id) => (
+                <PaintFrame
+                  key={id}
+                  component={
+                    id === "sentiment"
+                      ? "SentimentSplit"
+                      : id === "arguments"
+                        ? "ArgumentMap"
+                        : "ReceiptsTable"
+                  }
+                  id={id}
+                  lockPhase="wireframe"
+                >
+                  <div style={{ height: id === "receipts" ? 260 : id === "arguments" ? 190 : 96 }} />
+                </PaintFrame>
+              ))}
+            </PaintSurface>
+          ) : hasPanels ? (
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             <PaintSurface
               key={panels.order.join("-")}

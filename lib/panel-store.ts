@@ -12,6 +12,9 @@ import type { Argument, DiscourseReport, Post } from "./discourse";
 export type PanelId = "sentiment" | "arguments" | "receipts";
 
 interface PanelState {
+  /** True from the moment the user asks until the first panel lands. Drives the
+   *  wireframe placeholders so the canvas is never dead during the search. */
+  pending: boolean;
   order: PanelId[];
   meta: { postsScanned: number; window: string };
   sentiment?: { bull: number; bear: number };
@@ -19,7 +22,7 @@ interface PanelState {
   posts?: Post[];
 }
 
-const EMPTY: PanelState = { order: [], meta: { postsScanned: 0, window: "" } };
+const EMPTY: PanelState = { pending: false, order: [], meta: { postsScanned: 0, window: "" } };
 
 let state: PanelState = EMPTY;
 const listeners = new Set<() => void>();
@@ -30,6 +33,7 @@ function emit() {
 }
 
 function place(id: PanelId) {
+  state.pending = false;
   state.order = [...state.order.filter((p) => p !== id), id].sort(
     (a, b) => ORDER.indexOf(a) - ORDER.indexOf(b),
   );
@@ -39,7 +43,11 @@ const ORDER: PanelId[] = ["sentiment", "arguments", "receipts"];
 
 export const panelStore = {
   reset() {
-    state = { order: [], meta: { postsScanned: 0, window: "" } };
+    state = { pending: false, order: [], meta: { postsScanned: 0, window: "" } };
+    emit();
+  },
+  beginSearch() {
+    state = { pending: true, order: [], meta: { postsScanned: 0, window: "" } };
     emit();
   },
   setMeta(postsScanned: number, window: string) {
