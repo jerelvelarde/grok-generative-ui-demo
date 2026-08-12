@@ -1,0 +1,161 @@
+"use client";
+
+import { formatCount, type Post } from "@/lib/discourse";
+
+/**
+ * A post rendered the way it looks on X: 40px avatar, name + handle + age on one
+ * line, body at 15/20, and the four-action footer.
+ *
+ * The icons are drawn as plain geometry (speech bubble, recycle arrows, heart,
+ * bars) rather than traced from X's own glyph set — we're matching the layout
+ * people recognise, not reproducing another company's marks.
+ */
+
+const X_DIM = "#71767b";
+const X_LINE = "#2f3336";
+
+function Action({
+  path,
+  value,
+  hover,
+}: {
+  path: React.ReactNode;
+  value?: string;
+  hover: string;
+}) {
+  return (
+    <span
+      style={{ display: "flex", alignItems: "center", gap: 6, color: X_DIM, fontSize: 13 }}
+      onMouseEnter={(e) => (e.currentTarget.style.color = hover)}
+      onMouseLeave={(e) => (e.currentTarget.style.color = X_DIM)}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        {path}
+      </svg>
+      {value && <span className="mono" style={{ fontSize: 12 }}>{value}</span>}
+    </span>
+  );
+}
+
+/** Deterministic avatar tint so the same handle always looks the same. */
+function tint(handle: string) {
+  let h = 0;
+  for (let i = 0; i < handle.length; i++) h = (h * 31 + handle.charCodeAt(i)) % 360;
+  return `hsl(${h} 42% 32%)`;
+}
+
+export default function XPost({ post, last }: { post: Post; last: boolean }) {
+  const accent =
+    post.stance === "bull"
+      ? "var(--bull)"
+      : post.stance === "bear"
+        ? "var(--bear)"
+        : "transparent";
+
+  return (
+    <a
+      href={post.url}
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        position: "relative",
+        display: "flex",
+        gap: 12,
+        padding: "12px 16px 10px",
+        borderBottom: last ? "none" : `1px solid ${X_LINE}`,
+        textDecoration: "none",
+        color: "#e7e9ea",
+        transition: "background 120ms ease",
+      }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+    >
+      {/* stance marker — ours, not X's */}
+      <span
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 10,
+          bottom: 10,
+          width: 2,
+          borderRadius: 9999,
+          background: accent,
+        }}
+      />
+
+      <span
+        style={{
+          flexShrink: 0,
+          width: 40,
+          height: 40,
+          borderRadius: "50%",
+          background: tint(post.handle),
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 16,
+          fontWeight: 700,
+          color: "#fff",
+        }}
+      >
+        {post.name.charAt(0).toUpperCase()}
+      </span>
+
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 4, lineHeight: "20px" }}>
+          <span style={{ fontWeight: 700, fontSize: 15, color: "#e7e9ea" }}>{post.name}</span>
+          <span style={{ color: X_DIM, fontSize: 15 }}>@{post.handle}</span>
+          <span style={{ color: X_DIM, fontSize: 15 }}>·</span>
+          <span style={{ color: X_DIM, fontSize: 15 }}>{post.postedAt}</span>
+        </span>
+
+        <span
+          style={{
+            display: "block",
+            fontSize: 15,
+            lineHeight: "20px",
+            margin: "2px 0 10px",
+            whiteSpace: "pre-wrap",
+          }}
+        >
+          {post.text}
+        </span>
+
+        <span style={{ display: "flex", gap: 0, justifyContent: "space-between", maxWidth: 420 }}>
+          <Action
+            hover="#1d9bf0"
+            path={<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.3-.6L3 21l1.8-4.4A8.3 8.3 0 0 1 3.6 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8.4 8.4z" />}
+          />
+          <Action
+            hover="#00ba7c"
+            path={
+              <>
+                <path d="M17 2.5 20.5 6 17 9.5" />
+                <path d="M20.5 6H7a3.5 3.5 0 0 0-3.5 3.5V11" />
+                <path d="M7 21.5 3.5 18 7 14.5" />
+                <path d="M3.5 18H17a3.5 3.5 0 0 0 3.5-3.5V13" />
+              </>
+            }
+          />
+          <Action
+            hover="#f91880"
+            value={formatCount(post.likes)}
+            path={<path d="M12 20.5S3.5 15.2 3.5 9.4A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8.5 2.1c0 5.8-8.5 11.1-8.5 11.1z" />}
+          />
+          <Action
+            hover="#1d9bf0"
+            value={post.views}
+            path={
+              <>
+                <path d="M4 20V13" />
+                <path d="M9.3 20V8" />
+                <path d="M14.6 20v-9" />
+                <path d="M20 20V4" />
+              </>
+            }
+          />
+        </span>
+      </span>
+    </a>
+  );
+}

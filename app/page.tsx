@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Image from "next/image";
-import { CopilotChat, useFrontendTool } from "@copilotkit/react-core/v2";
+import { CopilotChat, useAgent, useFrontendTool } from "@copilotkit/react-core/v2";
 import { z } from "zod";
 import { PaintFrame, PaintSurface } from "@/components/paint/PaintFrame";
 import SentimentSplit from "@/components/SentimentSplit";
@@ -10,7 +10,12 @@ import ArgumentMap from "@/components/ArgumentMap";
 import ReceiptsTable from "@/components/ReceiptsTable";
 import { panelStore, toReport, usePanels } from "@/lib/panel-store";
 
-/** Shown inline in the chat while a render tool is in flight. */
+const SUGGESTIONS = [
+  "what is X saying about grok 4.6?",
+  "what do people think of AG-UI?",
+  "is anyone shipping with generative UI?",
+];
+
 function ToolChip({ label, status }: { label: string; status: string }) {
   const done = status === "complete";
   return (
@@ -33,16 +38,15 @@ function ToolChip({ label, status }: { label: string; status: string }) {
 
 export default function Page() {
   const panels = usePanels();
-  const [query, setQuery] = useState("");
-
-  // ── The agent's own tool. Renders a status chip; the work is server-side. ──
-  useFrontendTool({
-    name: "noteSearch",
-    description:
-      "Never call this. It exists so the UI can label the search step.",
-    available: false,
-    parameters: z.object({}),
-  });
+  const { agent } = useAgent();
+  const [draft, setDraft] = useState("");
+  /**
+   * There is exactly ONE chat in this tree. `docked` only changes the box it
+   * lives in — centered and full-width while the conversation is empty, then
+   * docked to the rail once it starts. It never unmounts, so the transition is
+   * continuous and the thread survives it.
+   */
+  const [docked, setDocked] = useState(false);
 
   useFrontendTool({
     name: "renderSentimentSplit",
@@ -109,7 +113,19 @@ export default function Page() {
     render: ({ status }) => <ToolChip label="renderReceipts" status={status} />,
   });
 
-  const report = toReport(panels, query);
+  const ask = useCallback(
+    async (text: string) => {
+      const q = text.trim();
+      if (!q) return;
+      setDraft("");
+      setDocked(true);
+      agent.addMessage({ id: crypto.randomUUID(), role: "user", content: q });
+      await agent.runAgent();
+    },
+    [agent],
+  );
+
+  const report = toReport(panels, draft);
   const hasPanels = panels.order.length > 0;
 
   return (
@@ -118,118 +134,174 @@ export default function Page() {
         position: "relative",
         zIndex: 1,
         display: "flex",
-        gap: 16,
+        flexDirection: "column",
+        gap: 12,
         height: "100vh",
         padding: 16,
       }}
     >
-      {/* ── Rail: real chat ──────────────────────────────────────────────── */}
+      <header style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+          <Image
+            src="/copilotkit-logo-dark.svg"
+            alt="CopilotKit"
+            width={116}
+            height={22}
+            priority
+          />
+          <span className="mono" style={{ fontSize: 11, color: "var(--text-3)" }}>
+            × grok-4.6
+          </span>
+
+          <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+            <span className="pill" style={{ color: "var(--orange)", borderColor: "var(--orange)" }}>
+              x_search · server-side
+            </span>
+            <span className="pill" style={{ color: "var(--agent)", borderColor: "var(--agent)" }}>
+              frontend tools
+            </span>
+            {hasPanels && (
+              <button
+                onClick={() => setDocked((o) => !o)}
+                className="pill"
+                style={{ background: "transparent", cursor: "pointer" }}
+              >
+                {docked ? "hide chat" : "show chat"}
+              </button>
+            )}
+          </span>
+      </header>
+
+      <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 16 }}>
+        {/* Canvas: collapses to nothing until the agent has rendered something. */}
+        <section
+          style={{
+            // Opens the moment you ask, not when panels land — otherwise the
+            // chat docks left, then jumps right once the first tool renders.
+            flex: docked ? 1 : "0 0 0px",
+            minWidth: 0,
+            overflow: "hidden",
+            opacity: docked ? 1 : 0,
+            transition: "opacity 320ms ease 120ms",
+          }}
+        >
+          {hasPanels ? (
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+            <PaintSurface
+              key={panels.order.join("-")}
+              theme="none"
+              staggerStep={210}
+              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+            >
+              {panels.order.map((id) => (
+                <PaintFrame
+                  key={id}
+                  component={
+                    id === "sentiment"
+                      ? "SentimentSplit"
+                      : id === "arguments"
+                        ? "ArgumentMap"
+                        : "ReceiptsTable"
+                  }
+                  id={id}
+                  ghostRender
+                >
+                  <div className="panel">
+                    {id === "sentiment" && <SentimentSplit report={report} />}
+                    {id === "arguments" && <ArgumentMap report={report} />}
+                    {id === "receipts" && <ReceiptsTable report={report} />}
+                  </div>
+                </PaintFrame>
+              ))}
+            </PaintSurface>
+          </div>
+          ) : null}
+        </section>
+
+      {/*
+        The single chat. Centered and wide while the thread is empty, docked to
+        the rail once it starts — same mounted component either way, so the
+        conversation carries across the transition instead of restarting in a
+        different box.
+      */}
       <aside
         style={{
-          width: 320,
           flexShrink: 0,
           display: "flex",
           flexDirection: "column",
-          minHeight: 0,
+          justifyContent: "center",
+          width: docked ? 340 : "100%",
+          maxWidth: docked ? 340 : 660,
+          marginInline: docked ? 0 : "auto",
+          transition:
+            "width 480ms cubic-bezier(0.22, 1, 0.36, 1), max-width 480ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       >
-        <Image
-          src="/copilotkit-logo-dark.svg"
-          alt="CopilotKit"
-          width={132}
-          height={25}
-          priority
-        />
-        <div className="mono" style={{ fontSize: 11, color: "var(--text-3)", margin: "6px 0 20px" }}>
-          × grok-4.6
+        <div
+          style={{
+            overflow: "hidden",
+            textAlign: "center",
+            maxHeight: docked ? 0 : 260,
+            opacity: docked ? 0 : 1,
+            marginBottom: docked ? 0 : 22,
+            transition: "max-height 420ms ease, opacity 260ms ease, margin 420ms ease",
+          }}
+        >
+          <h1
+            style={{
+              fontSize: 42,
+              lineHeight: 1.1,
+              fontWeight: 600,
+              letterSpacing: "-0.035em",
+              margin: "0 0 12px",
+            }}
+          >
+            Ask about anything on X
+          </h1>
+          <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--text-2)", margin: 0 }}>
+            grok-4.6 searches X server-side, then composes the surface beside this
+            conversation out of real components.
+          </p>
         </div>
 
         <div
           className="panel"
-          style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex" }}
+          style={{
+            display: "flex",
+            overflow: "hidden",
+            height: docked ? "auto" : "min(52vh, 460px)",
+            flex: docked ? 1 : "none",
+            minHeight: 0,
+          }}
         >
           <CopilotChat style={{ flex: 1, minHeight: 0 }} />
         </div>
 
-        <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
-          <span className="pill" style={{ color: "var(--orange)", borderColor: "var(--orange)" }}>
-            x_search · server-side
-          </span>
-          <span className="pill" style={{ color: "var(--agent)", borderColor: "var(--agent)" }}>
-            frontend tools
-          </span>
-        </div>
-      </aside>
-
-      {/* ── Canvas: whatever the agent chose to render ───────────────────── */}
-      <section
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          gap: 12,
-        }}
-      >
-        {hasPanels ? (
-          <PaintSurface
-            key={panels.order.join("-")}
-            theme="none"
-            staggerStep={210}
-            style={{ display: "flex", flexDirection: "column", gap: 12 }}
-          >
-            {panels.order.map((id) => (
-              <PaintFrame
-                key={id}
-                component={
-                  id === "sentiment"
-                    ? "SentimentSplit"
-                    : id === "arguments"
-                      ? "ArgumentMap"
-                      : "ReceiptsTable"
-                }
-                id={id}
-                ghostRender
-              >
-                <div className="panel">
-                  {id === "sentiment" && <SentimentSplit report={report} />}
-                  {id === "arguments" && <ArgumentMap report={report} />}
-                  {id === "receipts" && <ReceiptsTable report={report} />}
-                </div>
-              </PaintFrame>
-            ))}
-          </PaintSurface>
-        ) : (
-          <div
-            className="panel"
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 10,
-              textAlign: "center",
-            }}
-          >
-            <div style={{ fontSize: 20, fontWeight: 500, letterSpacing: "-0.02em" }}>
-              Ask about anything on X
-            </div>
-            <div style={{ fontSize: 13, color: "var(--text-3)", maxWidth: 380, lineHeight: 1.6 }}>
-              grok-4.6 searches X server-side, then composes this surface out of
-              real components — no page reload, no fixed layout.
-            </div>
-            <div
-              className="mono"
-              style={{ marginTop: 6, fontSize: 12, color: "var(--mint)" }}
-              onClick={() => setQuery("what is X saying about grok 4.6?")}
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            flexWrap: "wrap",
+            justifyContent: "center",
+            overflow: "hidden",
+            maxHeight: docked ? 0 : 60,
+            opacity: docked ? 0 : 1,
+            marginTop: docked ? 0 : 14,
+            transition: "max-height 380ms ease, opacity 240ms ease, margin 380ms ease",
+          }}
+        >
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s}
+              onClick={() => void ask(s)}
+              className="pill mono"
+              style={{ background: "transparent", cursor: "pointer" }}
             >
-              try: what is X saying about grok 4.6?
-            </div>
-          </div>
-        )}
-      </section>
+              {s}
+            </button>
+          ))}
+        </div>
+        </aside>
+      </div>
     </main>
   );
 }
