@@ -33,6 +33,7 @@ interface RawReport {
     views: string;
     postedAt: string;
     verified: boolean;
+    url?: string;
   }[];
 }
 
@@ -43,7 +44,9 @@ const SHAPE = `{
   "posts": [ { "handle": "<no @>", "name": "<display name>", "text": "<verbatim, max 260 chars>",
                "stance": "bull"|"bear"|"neutral", "likes": <int>, "replies": <int>,
                "reposts": <int>, "views": "<e.g. 5.1M>", "postedAt": "<e.g. 2h>",
-               "verified": <true if the account shows a checkmark> } ]
+               "verified": <true if the account shows a checkmark>,
+               "url": "<permalink to THIS post, https://x.com/<handle>/status/<id>,
+                        omit entirely if you do not have the real status id>" } ]
 }`;
 
 function extractJson(text: string): RawReport {
@@ -93,7 +96,9 @@ export async function searchXDiscourse(topic: string): Promise<DiscourseReport> 
     posts: raw.posts.map((p, i) => ({
       ...p,
       id: `p${i}`,
-      url: `https://x.com/${p.handle}`,
+      // Prefer the real permalink. Fall back to the profile rather than
+      // guessing a status id — a wrong id links to someone else's post.
+      url: p.url?.includes("/status/") ? p.url : `https://x.com/${p.handle}`,
     })),
   };
 }

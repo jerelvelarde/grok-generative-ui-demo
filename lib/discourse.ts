@@ -26,6 +26,35 @@ export interface Post {
   url: string;
 }
 
+/**
+ * X profile image for a handle.
+ *
+ * Derived from the handle, never from model output — so it cannot be a
+ * fabricated avatar for a real person. Falls back to the letter tile in
+ * `XPost` when the request 404s or the account has no picture.
+ */
+export function avatarUrl(handle: string): string {
+  return `https://unavatar.io/x/${encodeURIComponent(handle)}`;
+}
+
+/**
+ * First link in the post body, for the preview card.
+ *
+ * Parsed out of the text we already display rather than asked of the model —
+ * a link card is a claim about where a post points, and inventing one would be
+ * inventing a citation.
+ */
+export function firstLink(text: string): { url: string; domain: string } | null {
+  const m = text.match(/https?:\/\/[^\s)]+/);
+  if (!m) return null;
+  try {
+    const url = new URL(m[0]);
+    return { url: m[0], domain: url.hostname.replace(/^www\./, "") };
+  } catch {
+    return null;
+  }
+}
+
 export interface Argument {
   stance: "bull" | "bear";
   claim: string;

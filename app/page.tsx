@@ -161,12 +161,17 @@ export default function Page() {
           views: z.string(),
           postedAt: z.string(),
           verified: z.boolean().optional(),
+          url: z.string().optional().describe("permalink to the post, if known"),
         }),
       ),
     }),
     handler: async ({ posts }) => {
       panelStore.setPosts(
-        posts.map((p, i) => ({ ...p, id: `p${i}`, url: `https://x.com/${p.handle}` })),
+        posts.map((p, i) => ({
+          ...p,
+          id: `p${i}`,
+          url: p.url?.includes("/status/") ? p.url : `https://x.com/${p.handle}`,
+        })),
       );
       return "rendered";
     },

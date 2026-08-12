@@ -1,6 +1,7 @@
 "use client";
 
-import { formatCount, type Post } from "@/lib/discourse";
+import { useState } from "react";
+import { avatarUrl, firstLink, formatCount, type Post } from "@/lib/discourse";
 
 /**
  * A post rendered the way it looks on X: 40px avatar, name + handle + age on one
@@ -49,6 +50,8 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
   // back to the handle keeps the card from rendering a nameless header and a
   // blank avatar.
   const name = post.name?.trim() || post.handle;
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const link = firstLink(post.text);
   const accent =
     post.stance === "bull"
       ? "var(--bull)"
@@ -89,10 +92,12 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
 
       <span
         style={{
+          position: "relative",
           flexShrink: 0,
           width: 40,
           height: 40,
           borderRadius: "50%",
+          overflow: "hidden",
           background: tint(post.handle),
           display: "flex",
           alignItems: "center",
@@ -102,7 +107,27 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
           color: "#fff",
         }}
       >
+        {/* The tile stays underneath as the fallback, so a 404 degrades to a
+            tinted initial instead of a broken-image glyph. */}
         {name.charAt(0).toUpperCase()}
+        {!avatarFailed && (
+          // eslint-disable-next-line @next/next/no-img-element -- remote host, no loader
+          <img
+            src={avatarUrl(post.handle)}
+            alt=""
+            width={40}
+            height={40}
+            loading="lazy"
+            onError={() => setAvatarFailed(true)}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+            }}
+          />
+        )}
       </span>
 
       <span style={{ minWidth: 0, flex: 1 }}>
@@ -165,6 +190,41 @@ export default function XPost({ post, last }: { post: Post; last: boolean }) {
         >
           {post.text}
         </span>
+
+        {/* Link card, built from the URL in the body. X shows a title and image
+            here; we only claim the domain, because that is all we actually
+            know without fetching the page. */}
+        {link && (
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              border: `1px solid ${X_LINE}`,
+              borderRadius: 12,
+              padding: "9px 12px",
+              margin: "0 0 10px",
+              maxWidth: 420,
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={X_DIM} strokeWidth="1.9">
+              <path d="M10 13.5a4 4 0 0 0 5.7.3l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.5 1.5" />
+              <path d="M14 10.5a4 4 0 0 0-5.7-.3l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.5-1.5" />
+            </svg>
+            <span
+              className="mono"
+              style={{
+                fontSize: 12,
+                color: X_DIM,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {link.domain}
+            </span>
+          </span>
+        )}
 
         <span style={{ display: "flex", gap: 0, justifyContent: "space-between", maxWidth: 420 }}>
           <Action
