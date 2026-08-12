@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { CopilotChat, useAgent, useFrontendTool } from "@copilotkit/react-core/v2";
 import { z } from "zod";
@@ -152,6 +152,16 @@ export default function Page() {
 
   const report = toReport(panels, draft);
   const hasPanels = panels.order.length > 0;
+
+  /**
+   * Dock on the agent's signal, not on which input was used. `searchX` flips
+   * `pending` the moment it runs, so typing straight into CopilotChat docks the
+   * same way the suggestion pills do.
+   */
+  useEffect(() => {
+    if (panels.pending || panels.order.length > 0) setDocked(true);
+  }, [panels.pending, panels.order.length]);
+
   const PENDING: PanelId[] = ["sentiment", "arguments", "receipts"];
 
   return (
