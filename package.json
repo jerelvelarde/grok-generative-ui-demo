@@ -1,7 +1,9 @@
 {
-  "name": "grok-demo",
+  "name": "grok-generative-ui-demo",
   "version": "0.1.0",
   "private": true,
+  "description": "grok-4.6 searches X server-side, then renders the answer as live UI through CopilotKit frontend tools.",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
