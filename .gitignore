@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# x_search disk cache — real captured results, primed via `npm run warm`.
+# Not committed: entries go stale, and a fresh clone should search for itself.
+.cache

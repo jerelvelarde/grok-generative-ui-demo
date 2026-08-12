@@ -9,10 +9,22 @@ the agent decides which components appear.
 ```bash
 npm install
 echo "XAI_API_KEY=xai-..." > .env.local
+npm run warm   # optional, but do it before demoing — see below
 npm run dev
 ```
 
 Then ask: **what is X saying about grok 4.6?**
+
+### The cache
+
+A cold `x_search` costs 45–90s. `npm run warm` runs the three starter prompts
+once and writes the results to `.cache/x-search/`; after that they return in
+~1s. Entries come from real searches — a cache hit renders exactly what a live
+run would, so this buys latency, not fidelity.
+
+The cache never expires, because a demo wants to be replayable more than it
+wants to be fresh. `npm run warm -- --fresh` re-searches everything, and any
+topic that isn't one of the three still hits the live API.
 
 Follow up with **just the critics** — the agent does *not* search again. It
 re-renders from context it already has.
