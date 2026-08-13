@@ -141,6 +141,12 @@ Don't bump it without checking that pairing.
   tinted initial. They are derived from the handle, never from model output, so
   the demo cannot invent a face for a real account.
 
+## Design notes
+
+[How we built it](./docs/how-we-built-it.md) — why the canvas stays closed while
+the agent works, and how the CopilotKit palette got used without the default
+lavender theme.
+
 ## License
 
 MIT — see [LICENSE](./LICENSE).
